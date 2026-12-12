@@ -84,7 +84,7 @@ func AMD64(text string, reads, writes []operand.Op) { ctx.AMD64(text, reads, wri
 //
 // %F0 is the F name of a vector register, as in FLDPQ. A register the
 // instruction updates belongs in both lists, such as the base of MOVD.P or
-// MOVD.W. General-purpose registers must be 64-bit, since the text names all of
+// MOVD.W, or the destination of BFI. General-purpose registers must be 64-bit, since the text names all of
 // the register; use As64, and extend narrower values first.
 //
 // The text may be several instructions separated by semicolons, and then no two
@@ -92,6 +92,7 @@ func AMD64(text string, reads, writes []operand.Op) { ctx.AMD64(text, reads, wri
 // it reads, if that is not needed afterwards.
 //
 // The text must not name registers itself, branch or move the stack pointer.
+// Nor may it encode an instruction that uses registers, as with WORD.
 // Flags do not carry across it in either direction: text that reads them must
 // set them too, as in "CMP $8, %0; CSEL LO, %0, %1, %2".
 // Generating any other architecture from a program that reaches this is an

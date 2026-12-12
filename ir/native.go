@@ -39,9 +39,16 @@ var (
 		"arm64": regexp.MustCompile(`\b(([RFVZP]|PN)[0-9]+|R[0-9]+_[A-Z]+|RSP|SP|FP|LR|PC|g)\b|\b([RFVZP]|PN)\(`),
 	}
 	nativeBranch = map[string]*regexp.Regexp{
-		"amd64": regexp.MustCompile(`^(J[A-Z]+|L?CALL|LJMP|I?RET[A-Z]*|LOOP[A-Z]*|SYS(CALL|ENTER|EXIT|RET)[A-Z0-9]*|XBEGIN|XABORT)$`),
-		"arm64": regexp.MustCompile(`^(B|BL|BR|BLR|B(EQ|NE|CS|HS|CC|LO|MI|PL|VS|VC|HI|LS|GE|LT|GT|LE)|CBN?ZW?|TBN?Z|JMP|CALL|RET|ERET|SVC)$`),
+		"amd64": regexp.MustCompile(`^(J[A-Z]+|L?CALL|LJMP|DUFF[A-Z]+|I?RET[A-Z]*|LOOP[A-Z]*|SYS(CALL|ENTER|EXIT|RET)[A-Z0-9]*|XBEGIN|XABORT)$`),
+		"arm64": regexp.MustCompile(`^(B|BL|BR|BLR|B(EQ|NE|CS|HS|CC|LO|MI|PL|VS|VC|HI|LS|GE|LT|GT|LE)|CBN?ZW?|TBN?Z|JMP|CALL|RET|ERET|DRPS|SVC|HVC|SMC|DUFF[A-Z]+)$`),
 	}
+
+	// Pointer authentication, which changes registers that the text does not
+	// name: the link register, or R17.
+	nativePointerAuth = regexp.MustCompile(`^(PAC|AUT|XPAC)`)
+
+	// Instructions whose result is a constant if all operands are one register.
+	nativeConstant = regexp.MustCompile(`XOR|EOR|SUB|ANDN|BIC|CMPEQ|CMEQ`)
 
 	// Instructions that move the stack pointer, and assembler directives.
 	nativeStack     = regexp.MustCompile(`^((PUSH|POP)[AF]?[WLQ]?|ADJSP|ENTER|LEAVE[WLQ]?)$`)
@@ -80,7 +87,7 @@ func (n *Native) check(reads, writes []operand.Op) error {
 	if err := n.checkWriteback(operandRegisters(ops), operandRegisters(writes)); err != nil {
 		return err
 	}
-	return n.checkAddresses(operandRegisters(reads), operandRegisters(writes))
+	return n.checkReads(operandRegisters(reads), operandRegisters(writes))
 }
 
 // Multiple reports whether the text is more than one instruction, so that some
@@ -145,6 +152,9 @@ func (n *Native) checkStatements() error {
 		if n.Arch == "amd64" && nativeStack.MatchString(op) {
 			return fmt.Errorf("%s would move the stack pointer", op)
 		}
+		if n.Arch == "arm64" && nativePointerAuth.MatchString(op) {
+			return fmt.Errorf("%s would change a register that it does not name", op)
+		}
 		if nativeDirective.MatchString(op) {
 			return fmt.Errorf("%s is a directive, not an instruction", op)
 		}
@@ -205,11 +215,14 @@ func (n *Native) checkWriteback(ops, writes []reg.Register) error {
 	return nil
 }
 
-// checkAddresses checks that the registers that form an address are among the
-// reads, or were written by an earlier instruction of the text. Otherwise the
-// register allocator would take them to hold nothing beforehand, and could use
-// them for something else.
-func (n *Native) checkAddresses(reads, writes []reg.Register) error {
+// checkReads checks that the registers an instruction certainly reads are among
+// the reads, or were written by an earlier instruction of the text. Otherwise
+// the register allocator would take them to hold nothing beforehand, and could
+// use them for something else.
+//
+// Those are the registers that form an address and all operands but the last.
+// The last may be read too, as by BFI or ADDQ, which only the author knows.
+func (n *Native) checkReads(reads, writes []reg.Register) error {
 	ops := slices.Concat(reads, writes)
 	set := map[reg.ID]bool{}
 	for _, r := range reads {
@@ -221,12 +234,48 @@ func (n *Native) checkAddresses(reads, writes []reg.Register) error {
 				return fmt.Errorf("%q reads %%%s for its address, so it must be in the reads", s, m[1])
 			}
 		}
+		for _, m := range placeholder.FindAllStringSubmatch(sources(s), -1) {
+			if !set[ops[index(m[2])].ID()] {
+				return fmt.Errorf("%q reads %s, so it must be in the reads", s, m[0])
+			}
+		}
 		// Any other operand is a write, which this instruction may have made.
 		for _, m := range placeholder.FindAllStringSubmatch(s, -1) {
 			set[ops[index(m[2])].ID()] = true
 		}
 	}
 	return nil
+}
+
+// sources returns the operands that an instruction reads for certain: all but
+// the last. It returns none if the instruction sets its one register to a
+// constant, whatever that held, as "VEOR %0.B16, %0.B16, %0.B16" does.
+func sources(s string) string {
+	op, operands, _ := strings.Cut(s, " ")
+	var list []string
+	depth, start := 0, 0
+	for i, c := range operands {
+		switch c {
+		case '(', '[':
+			depth++
+		case ')', ']':
+			depth--
+		case ',':
+			if depth == 0 {
+				list = append(list, strings.TrimSpace(operands[start:i]))
+				start = i + 1
+			}
+		}
+	}
+	last := strings.TrimSpace(operands[start:])
+	if strings.HasPrefix(op, "MULX") && len(list) == 2 {
+		list = list[:1] // the only instruction with two separate results
+	}
+	differs := func(src string) bool { return src != last }
+	if nativeConstant.MatchString(op) && !slices.ContainsFunc(list, differs) {
+		return ""
+	}
+	return strings.Join(list, ", ")
 }
 
 // index parses the number of an operand. Absurd ones stay out of range.
