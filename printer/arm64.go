@@ -848,6 +848,16 @@ func (p *arm64) emitNode(nodes []ir.Node, idx int, a functionAnalysis) {
 			panic(fmt.Sprintf("arm64: %s carries suffixes %v, which this lowering ignores",
 				n.Opcode, n.Suffixes))
 		}
+		if n.Native != nil {
+			// The analyses see ir.NativeOpcode, which none of them knows:
+			// a later flag consumer aborts generation rather than read
+			// flags this may have overwritten.
+			p.constOK = false
+			p.renames = p.coalesce[idx]
+			p.native(n)
+			p.renames = nil
+			return
+		}
 		p.inTransparent, p.transparentOp = isFlagTransparent(n.Opcode), n.Opcode
 		p.inProducer, p.producerOp, p.writerCount = a.setflags[idx], n.Opcode, 0
 		p.shift = a.shifts[idx]
@@ -1075,6 +1085,24 @@ func (p *arm64) emitf(format string, args ...interface{}) {
 		p.writerCount++
 	}
 	p.pending = append(p.pending, [2]string{op, operands})
+	p.clear = false
+}
+
+// native emits an instruction written for arm64. It bypasses emitf, whose
+// flag checks concern instructions this printer chose itself.
+func (p *arm64) native(i *ir.Instruction) {
+	lines, err := i.Native.Format("arm64", i.Operands, func(r reg.Register, v byte) string {
+		name := p.rename(r)
+		if v == 'F' {
+			return "F" + name[1:]
+		}
+		return name
+	})
+	if err != nil {
+		p.AddError(err)
+		return
+	}
+	p.pending = append(p.pending, lines...)
 	p.clear = false
 }
 

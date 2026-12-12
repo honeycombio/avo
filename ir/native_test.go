@@ -1,0 +1,79 @@
+package ir_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/honeycombio/avo/ir"
+	"github.com/honeycombio/avo/operand"
+	"github.com/honeycombio/avo/reg"
+)
+
+func TestNewNative(t *testing.T) {
+	type ops = []operand.Op
+	cases := []struct {
+		name   string
+		arch   string
+		text   string
+		reads  ops
+		writes ops
+		err    string // substring, or empty if valid
+	}{
+		{"Store", "arm64", "STP (%0, %0), 16(%1)", ops{reg.RAX, reg.RBX}, nil, ""},
+		{"Writeback", "arm64", "MOVD.P 8(%0), %2", ops{reg.RAX}, ops{reg.RAX, reg.RBX}, ""},
+		{"FView", "arm64", "FLDPQ (%0), (%F1, %F2)", ops{reg.RAX}, ops{reg.X0, reg.X1}, ""},
+		{"NotABranch", "arm64", "BIC %0, %1, %2", ops{reg.RAX, reg.RBX}, ops{reg.RCX}, ""},
+		{"FixedRegister", "amd64", "BYTE $0x0f; BYTE $0x0d; BYTE $0x0f", ops{reg.RDI}, nil, ""},
+		{"HexConstant", "arm64", "MOVD $0xF0, %0", nil, ops{reg.RAX}, ""},
+
+		{"Memory", "arm64", "MOVD %0, %1", ops{operand.Mem{Base: reg.RAX}}, ops{reg.RBX}, "not a register"},
+		{"StackPointer", "arm64", "MOVD %0, %1", ops{reg.StackPointer}, ops{reg.RBX}, "cannot use SP"},
+		{"Opmask", "arm64", "MOVD %0, %1", ops{reg.K1}, ops{reg.RBX}, "no equivalent"},
+		{"HighByte", "arm64", "MOVD %0, %1", ops{reg.AH}, ops{reg.RBX}, "no equivalent"},
+		{"WideVector", "arm64", "VMOV %0.B16, %1.B16", ops{reg.Y0}, ops{reg.X1}, "16 bytes"},
+		{"PartialWrite", "arm64", "MOVBU (%0), %1", ops{reg.RAX}, ops{reg.BL}, "whole registers"},
+		{"Newline", "arm64", "MOVD %0, %1\nRET", ops{reg.RAX}, ops{reg.RBX}, "single line"},
+		{"Comment", "arm64", "MOVD %0, %1 // copy", ops{reg.RAX}, ops{reg.RBX}, "comment"},
+		{"Directive", "arm64", "#define X", nil, nil, "not an instruction name"},
+		{"Empty", "arm64", "", nil, nil, "not an instruction name"},
+		{"BranchARM64", "arm64", "CBZ %0, loop", ops{reg.RAX}, nil, "control flow"},
+		{"BranchAMD64", "amd64", "ADDQ %0, %1; JNE loop", ops{reg.RAX}, ops{reg.RBX}, "control flow"},
+		{"CallARM64", "arm64", "BL runtime·memmove(SB)", nil, nil, "control flow"},
+		{"PCRelative", "arm64", "ADR 2(PC), %0", nil, ops{reg.RAX}, "names register PC"},
+		{"OutOfRange", "arm64", "MOVD %0, %2", ops{reg.RAX}, ops{reg.RBX}, "%2 has no operand"},
+		{"FViewOfGP", "arm64", "FMOVD %F0, %1", ops{reg.RAX}, ops{reg.RBX}, "only for arm64 vector"},
+		{"FViewOnAMD64", "amd64", "MOVOU %F0, %1", ops{reg.X0}, ops{reg.X1}, "only for arm64 vector"},
+		{"StrayPercent", "arm64", "MOVD %s, %0", ops{reg.RAX}, nil, "operand number"},
+		{"NamedARM64", "arm64", "ADD $1, R15, %0", nil, ops{reg.RAX}, "names register R15"},
+		{"NamedAMD64", "amd64", "MOVOU X3, (%0)", ops{reg.RAX}, nil, "names register X3"},
+		{"NamedIndexAMD64", "amd64", "MOVQ (%0)(CX*1), %1", ops{reg.RAX}, ops{reg.RBX}, "names register CX"},
+		{"UnusedOperand", "arm64", "MOVD %0, (%0)", ops{reg.RAX, reg.RBX}, nil, "%1 is not used"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := ir.NewNative(c.arch, c.text, c.reads, c.writes)
+			switch {
+			case c.err == "" && err != nil:
+				t.Fatal(err)
+			case c.err != "" && (err == nil || !strings.Contains(err.Error(), c.err)):
+				t.Fatalf("error %v; want one containing %q", err, c.err)
+			}
+		})
+	}
+}
+
+func TestNativeFormat(t *testing.T) {
+	i, err := ir.NewNative("amd64", "MOVQ %0, %1; ADDQ %1, %1", []operand.Op{reg.RAX}, []operand.Op{reg.RBX})
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := func(r reg.Register, _ byte) string { return r.Asm() }
+	got, err := i.Native.Format("amd64", i.Operands, name)
+	if want := [][2]string{{"MOVQ", "AX, BX"}, {"ADDQ", "BX, BX"}}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("Format = %q, %v; want %q", got, err, want)
+	}
+	if _, err := i.Native.Format("arm64", i.Operands, name); err == nil {
+		t.Error("formatted an amd64 instruction as arm64")
+	}
+}

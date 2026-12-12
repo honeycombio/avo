@@ -2,6 +2,7 @@ package build
 
 import (
 	"flag"
+	"fmt"
 	"os"
 
 	"github.com/honeycombio/avo/attr"
@@ -54,6 +55,39 @@ func Generate() {
 		os.Exit(status)
 	}
 }
+
+// Target returns the architecture being generated, "amd64" or "arm64", so that
+// a generator can contain code for only one of them. It parses the command
+// line, so declare any flags of your own first, and needs a run of the
+// generator for each architecture: "-arch amd64", then "-arch arm64".
+func Target() string {
+	if !flag.Parsed() {
+		flag.Parse()
+	}
+	arch, err := flags.target()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "avo:", err)
+		os.Exit(1)
+	}
+	return arch
+}
+
+// AMD64 adds an instruction written as Go amd64 assembly, for those avo does
+// not know. See ARM64 for the arguments.
+func AMD64(text string, reads, writes []operand.Op) { ctx.AMD64(text, reads, writes) }
+
+// ARM64 adds an instruction written as Go arm64 assembly. In text, %0, %1 and
+// so on stand for the registers in reads followed by those in writes:
+//
+//	ARM64("STP (%0, %0), 16(%1)", []Op{pattern, dst}, nil)
+//
+// %F0 is the F name of a vector register, as in FLDPQ. A register the
+// instruction updates belongs in both lists. The text must not name registers
+// itself or branch. Flags do not carry across it in either direction: text that
+// reads them must set them too, as in "CMP $8, %0; CSEL LO, %0, %1, %2".
+// Generating any other architecture from a program that reaches this is an
+// error; test Target first.
+func ARM64(text string, reads, writes []operand.Op) { ctx.ARM64(text, reads, writes) }
 
 // Package sets the package the generated file will belong to. Required to be able to reference types in the package.
 func Package(path string) { ctx.Package(path) }
