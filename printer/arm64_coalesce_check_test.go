@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"math/rand"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -330,7 +331,7 @@ func (pc *planChecker) refs(k int) (reads, writes []checkRef) {
 // returns "".
 func aliased(reads, writes []checkRef) string {
 	byLoc := map[string]string{}
-	for _, x := range append(append([]checkRef{}, reads...), writes...) {
+	for _, x := range slices.Concat(reads, writes) {
 		if prev, dup := byLoc[x.l]; dup && prev != x.v {
 			return fmt.Sprintf("%s and %s as %s", prev, x.v, x.l)
 		}
