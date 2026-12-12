@@ -139,6 +139,12 @@ func TestARM64Call(t *testing.T) {
 		{"LocalLabel", func(ctx *build.Context) {
 			ctx.CALL(operand.LabelRef("somewhere"))
 		}, "must be a function symbol"},
+		{"Offset", func(ctx *build.Context) {
+			ctx.CALL(operand.LabelRef("runtime·memmove+8(SB)"))
+		}, "must be the start of a function"},
+		{"OffsetInFile", func(ctx *build.Context) {
+			ctx.CALL(operand.LabelRef("·f<ABI0>-8(SB)"))
+		}, "must be the start of a function"},
 		{"ABIInternal", func(ctx *build.Context) {
 			ctx.CALL(operand.LabelRef("runtime·memmove<ABIInternal>(SB)"))
 		}, "ABIInternal"},

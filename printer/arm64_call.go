@@ -150,6 +150,8 @@ func checkCall(f *ir.Function, i *ir.Instruction) error {
 	switch {
 	case !ok || !strings.HasSuffix(string(target), "(SB)"):
 		return errors.New("the target must be a function symbol, as in runtime·memmove(SB)")
+	case !atEntry(string(target)):
+		return errors.New("the target must be the start of a function, as offsets into one differ between architectures")
 	case strings.Contains(string(target), "<ABIInternal>"):
 		return errors.New("ABIInternal passes arguments in registers, which differ between architectures")
 	case f.Attributes.NOFRAME():
@@ -162,6 +164,14 @@ func checkCall(f *ir.Function, i *ir.Instruction) error {
 			strings.Join(live, ", "))
 	}
 	return nil
+}
+
+// atEntry reports whether a target ending in "(SB)" has no offset but zero. A
+// sign is always an offset: a symbol cannot contain one.
+func atEntry(target string) bool {
+	name := strings.TrimSuffix(target, "(SB)")
+	sign := strings.IndexAny(name, "+-")
+	return sign < 0 || name[sign:] == "+0"
 }
 
 // liveRegisters returns the x86 names of the registers in s, other than the
