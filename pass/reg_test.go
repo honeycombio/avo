@@ -224,3 +224,70 @@ func TestEnsureBasePointerCalleeSavedNOFRAME(t *testing.T) {
 		t.Fatal("expected error from NOFRAME function that clobbers base pointer")
 	}
 }
+
+// TestAllocateRegistersNativeOperands checks that operands of native
+// instructions which liveness alone would let share a register do not.
+func TestAllocateRegistersNativeOperands(t *testing.T) {
+	type ops = []operand.Op
+	cases := []struct {
+		name string
+		// add adds the instruction, with inputs p and q of which neither is
+		// used again, and returns the output that is.
+		add func(ctx *build.Context, p, q reg.Register) reg.Register
+		// distinct is whether inputs must be kept apart from outputs too.
+		distinct bool
+	}{
+		{"InputReadAfterOutput", func(ctx *build.Context, p, q reg.Register) reg.Register {
+			s := ctx.GP64()
+			ctx.ARM64("MOVD (%0), %2; ADD %1, %2, %2", ops{p, q}, ops{s})
+			return s
+		}, true},
+		{"Temporaries", func(ctx *build.Context, p, q reg.Register) reg.Register {
+			a, b, s := ctx.GP64(), ctx.GP64(), ctx.GP64()
+			ctx.AMD64("MOVQ (%0), %2; MOVQ (%1), %3; LEAQ (%2)(%3*1), %4", ops{p, q}, ops{a, b, s})
+			return s
+		}, true},
+		{"UnusedResults", func(ctx *build.Context, p, _ reg.Register) reg.Register {
+			a, b, s := ctx.GP64(), ctx.GP64(), ctx.GP64()
+			ctx.ARM64("LDP.P 16(%0), (%2, %3)", ops{p}, ops{p, a, b})
+			ctx.MOVQ(operand.U32(1), s)
+			return s
+		}, false},
+		{"FixedRegister", func(ctx *build.Context, p, _ reg.Register) reg.Register {
+			s := ctx.GP64()
+			ctx.MOVQ(p, reg.RAX)
+			ctx.AMD64("MOVQ $1, %1; ADDQ (%0), %1", ops{reg.RAX}, ops{s})
+			return s
+		}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := build.NewContext()
+			ctx.Function("f")
+			ctx.SignatureExpr("func(p, q *uint64) uint64")
+			q := ctx.Load(ctx.Param("q"), ctx.GP64())
+			p := ctx.Load(ctx.Param("p"), ctx.GP64())
+			ctx.Store(c.add(ctx, p, q), ctx.ReturnIndex(0))
+			ctx.RET()
+
+			fn := BuildFunction(t, ctx, pass.LabelTarget, pass.CFG, pass.Liveness, pass.AllocateRegisters, pass.BindRegisters)
+			for _, i := range fn.Instructions() {
+				if i.Native == nil {
+					continue
+				}
+				in, out := i.InputRegisters(), i.OutputRegisters()
+				rs := out
+				if c.distinct {
+					rs = append(rs, in...)
+				}
+				for x, r := range rs {
+					for _, s := range rs[x+1:] {
+						if r.Asm() == s.Asm() {
+							t.Errorf("%s has two operands in %s", i.Native.Text, r.Asm())
+						}
+					}
+				}
+			}
+		})
+	}
+}

@@ -48,3 +48,14 @@ loop:
 	JNE   loop
 	MOVQ  BX, sum+24(FP)
 	RET
+
+// func Weigh(p *[2]uint64, w uint64) uint64
+TEXT ·Weigh(SB), NOSPLIT, $0-24
+	MOVQ  w+8(FP), AX
+	MOVQ  p+0(FP), CX
+	MOVQ  (CX), DX
+	MOVQ  8(CX), BX
+	IMULQ AX, BX
+	LEAQ  (DX)(BX*1), SI
+	MOVQ  SI, ret+16(FP)
+	RET

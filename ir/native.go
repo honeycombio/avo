@@ -27,15 +27,24 @@ var (
 	placeholder = regexp.MustCompile(`%(F?)([0-9]+)`)
 	mnemonic    = regexp.MustCompile(`^[A-Z][A-Z0-9_.]*$`)
 
+	// writeback matches the mnemonics that update their base register, and base
+	// the operand that is one: the only operand within parentheses.
+	writeback = regexp.MustCompile(`\.[PW]$`)
+	base      = regexp.MustCompile(`\(%([0-9]+)\)`)
+
 	// Registers and control flow that the register allocator would not see.
 	nativeRegister = map[string]*regexp.Regexp{
 		"amd64": regexp.MustCompile(`\b([ABCD][XLH]|[SD]IB?|[SB]PB?|R[0-9]+[BWL]?|[XYZMK][0-9]+|FP|PC)\b`),
-		"arm64": regexp.MustCompile(`\b([RFV][0-9]+|R[0-9]+_[A-Z]+|RSP|SP|FP|LR|PC|g)\b`),
+		"arm64": regexp.MustCompile(`\b([RFV][0-9]+|R[0-9]+_[A-Z]+|RSP|SP|FP|LR|PC|g)\b|\b[RFV]\(`),
 	}
 	nativeBranch = map[string]*regexp.Regexp{
-		"amd64": regexp.MustCompile(`^(J[A-Z]+|CALL|RET|LOOP[A-Z]*|SYSCALL)$`),
+		"amd64": regexp.MustCompile(`^(J[A-Z]+|L?CALL|LJMP|I?RET[A-Z]*|LOOP[A-Z]*|SYS(CALL|ENTER|EXIT|RET)[A-Z0-9]*|XBEGIN|XABORT)$`),
 		"arm64": regexp.MustCompile(`^(B|BL|BR|BLR|B(EQ|NE|CS|HS|CC|LO|MI|PL|VS|VC|HI|LS|GE|LT|GT|LE)|CBN?ZW?|TBN?Z|JMP|CALL|RET|ERET|SVC)$`),
 	}
+
+	// Instructions that move the stack pointer, and assembler directives.
+	nativeStack     = regexp.MustCompile(`^((PUSH|POP)[AF]?[WLQ]?|ENTER|LEAVE[WLQ]?)$`)
+	nativeDirective = regexp.MustCompile(`^(TEXT|DATA|GLOBL|FUNCDATA|PCDATA)$`)
 )
 
 // NewNative builds an instruction written as text for arch, which reads and
@@ -60,17 +69,18 @@ func (n *Native) check(ops, writes []operand.Op) error {
 			return err
 		}
 	}
-	for _, r := range operandRegisters(writes) {
-		if n.Arch == "arm64" && r.Size() < 4 {
-			// amd64 keeps the rest of the register, and liveness relies on it.
-			return fmt.Errorf("arm64 writes whole registers, not %d bytes", r.Size())
-		}
-	}
 	if err := n.checkStatements(); err != nil {
 		return err
 	}
-	return n.checkPlaceholders(operandRegisters(ops))
+	if err := n.checkPlaceholders(operandRegisters(ops)); err != nil {
+		return err
+	}
+	return n.checkWriteback(operandRegisters(ops), operandRegisters(writes))
 }
+
+// Multiple reports whether the text is more than one instruction, so that some
+// operands may be written before others are read.
+func (n *Native) Multiple() bool { return len(n.statements()) > 1 }
 
 // operandRegisters returns the operands that are registers.
 func operandRegisters(ops []operand.Op) []reg.Register {
@@ -99,6 +109,12 @@ func (n *Native) checkRegister(op operand.Op) error {
 	if k == reg.KindOpmask || r.Mask() == reg.S8H.Mask() {
 		return fmt.Errorf("arm64 has no equivalent of register %s", r.Asm())
 	}
+	if k == reg.KindGP && r.Size() != 8 {
+		// The text names all of the register. What the rest of it holds is
+		// undefined for a narrower operand that is read, and one that is
+		// written need not be extended as avo expects.
+		return fmt.Errorf("arm64 needs a 64-bit register, not the %d bytes of %s; extend it and use As64", r.Size(), r.Asm())
+	}
 	if k == reg.KindVector && r.Size() > 16 {
 		return fmt.Errorf("arm64 vector registers have 16 bytes, not the %d of %s", r.Size(), r.Asm())
 	}
@@ -120,6 +136,12 @@ func (n *Native) checkStatements() error {
 		}
 		if base, _, _ := strings.Cut(op, "."); nativeBranch[n.Arch].MatchString(base) {
 			return fmt.Errorf("%s would hide control flow from the register allocator", op)
+		}
+		if n.Arch == "amd64" && nativeStack.MatchString(op) {
+			return fmt.Errorf("%s would move the stack pointer", op)
+		}
+		if nativeDirective.MatchString(op) {
+			return fmt.Errorf("%s is a directive, not an instruction", op)
 		}
 	}
 	return nil
@@ -156,6 +178,28 @@ func (n *Native) checkPlaceholders(ops []reg.Register) error {
 	return nil
 }
 
+// checkWriteback checks that the base register of an arm64 pre- or post-indexed
+// access, which the access updates, is among the writes.
+func (n *Native) checkWriteback(ops, writes []reg.Register) error {
+	if n.Arch != "arm64" {
+		return nil
+	}
+	for _, s := range n.statements() {
+		op, operands, _ := strings.Cut(s, " ")
+		if !writeback.MatchString(op) {
+			continue
+		}
+		m := base.FindStringSubmatch(operands)
+		if m == nil {
+			return fmt.Errorf("%s has no base register operand, as in (%%0)", op)
+		}
+		if !slices.Contains(writes, ops[index(m[1])]) {
+			return fmt.Errorf("%s updates its base register %%%s, which must be in the writes too", op, m[1])
+		}
+	}
+	return nil
+}
+
 // index parses the number of an operand. Absurd ones stay out of range.
 func index(digits string) int {
 	n := 0
@@ -173,9 +217,9 @@ func (n *Native) statements() []string {
 	return parts
 }
 
-// Format returns the instructions, as opcodes and operands, with ops filled in, for a printer of
-// assembly for arch. name returns a register's name; view is 'F' if its F
-// name is wanted, and otherwise 0.
+// Format returns the instructions, as opcodes and operands, with ops filled in,
+// for a printer of assembly for arch. name returns a register's name; view is
+// 'F' if its F name is wanted, and otherwise 0.
 func (n *Native) Format(arch string, ops []operand.Op, name func(r reg.Register, view byte) string) ([][2]string, error) {
 	if arch != n.Arch {
 		return nil, fmt.Errorf("%s instruction %q in %s output: generate one architecture per run and test Target", n.Arch, n.Text, arch)

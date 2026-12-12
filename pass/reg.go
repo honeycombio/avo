@@ -119,6 +119,9 @@ func AllocateRegisters(fn *ir.Function) error {
 			out.DiscardRegister(d)
 			as[k].AddInterferenceSet(d, out)
 		}
+		if i.Native != nil {
+			separateOperands(i, as)
+		}
 	}
 
 	// Execute register allocation.
@@ -134,6 +137,24 @@ func AllocateRegisters(fn *ir.Function) error {
 	}
 
 	return nil
+}
+
+// separateOperands keeps registers of a native instruction apart that liveness
+// alone would let share. Its text may be several instructions, so an operand
+// written by one may overlap with another that a later one reads, and even a
+// single instruction may not write two results to one register.
+func separateOperands(i *ir.Instruction, as map[reg.Kind]*Allocator) {
+	rs := i.OutputRegisters()
+	if i.Native.Multiple() {
+		rs = i.Registers()
+	}
+	for x, r := range rs {
+		for _, s := range rs[x+1:] {
+			if r.Kind() == s.Kind() && r.ID() != s.ID() {
+				as[r.Kind()].AddInterference(r.ID(), s.ID())
+			}
+		}
+	}
 }
 
 // BindRegisters applies the result of register allocation, replacing all virtual registers with their assigned physical registers.

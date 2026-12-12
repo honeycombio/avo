@@ -73,7 +73,8 @@ func Target() string {
 }
 
 // AMD64 adds an instruction written as Go amd64 assembly, for those avo does
-// not know. See ARM64 for the arguments.
+// not know. See ARM64 for the arguments, which may be of any size here. If the
+// instruction uses registers without naming them, as CPUID does, list them too.
 func AMD64(text string, reads, writes []operand.Op) { ctx.AMD64(text, reads, writes) }
 
 // ARM64 adds an instruction written as Go arm64 assembly. In text, %0, %1 and
@@ -82,9 +83,17 @@ func AMD64(text string, reads, writes []operand.Op) { ctx.AMD64(text, reads, wri
 //	ARM64("STP (%0, %0), 16(%1)", []Op{pattern, dst}, nil)
 //
 // %F0 is the F name of a vector register, as in FLDPQ. A register the
-// instruction updates belongs in both lists. The text must not name registers
-// itself or branch. Flags do not carry across it in either direction: text that
-// reads them must set them too, as in "CMP $8, %0; CSEL LO, %0, %1, %2".
+// instruction updates belongs in both lists, such as the base of MOVD.P or
+// MOVD.W. General-purpose registers must be 64-bit, since the text names all of
+// the register; use As64, and extend narrower values first.
+//
+// The text may be several instructions separated by semicolons, and then no two
+// of its operands share a register. A single instruction may write to a register
+// it reads, if that is not needed afterwards.
+//
+// The text must not name registers itself, branch or move the stack pointer.
+// Flags do not carry across it in either direction: text that reads them must
+// set them too, as in "CMP $8, %0; CSEL LO, %0, %1, %2".
 // Generating any other architecture from a program that reaches this is an
 // error; test Target first.
 func ARM64(text string, reads, writes []operand.Op) { ctx.ARM64(text, reads, writes) }

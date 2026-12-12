@@ -7,3 +7,6 @@ func Fill(dst []byte, v uint64)
 
 // Copy32 copies n > 0 blocks of 32 bytes and adds up their first words.
 func Copy32(dst *byte, src *byte, n int) (sum uint64)
+
+// Weigh returns p[0] + w*p[1].
+func Weigh(p *[2]uint64, w uint64) uint64

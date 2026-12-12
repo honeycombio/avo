@@ -43,3 +43,9 @@ func TestCopy32(t *testing.T) {
 		}
 	}
 }
+
+func TestWeigh(t *testing.T) {
+	if got := Weigh(&[2]uint64{1000, 23}, 7); got != 1161 {
+		t.Errorf("got %d, want 1161", got)
+	}
+}

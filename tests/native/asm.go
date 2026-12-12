@@ -13,6 +13,7 @@ import (
 func main() {
 	fill()
 	copy32()
+	weigh()
 	Generate()
 }
 
@@ -74,6 +75,23 @@ func copy32() {
 	}
 	DECQ(n)
 	JNE(LabelRef("loop"))
+	Store(sum, ReturnIndex(0))
+	RET()
+}
+
+func weigh() {
+	TEXT("Weigh", NOSPLIT, "func(p *[2]uint64, w uint64) uint64")
+	Doc("Weigh returns p[0] + w*p[1].")
+	// None of these operands may share a register, though only sum is used
+	// afterwards.
+	w := Load(Param("w"), GP64())
+	p := Load(Param("p"), GP64())
+	a, b, sum := GP64(), GP64(), GP64()
+	if Target() == "arm64" {
+		ARM64("MOVD (%0), %2; MOVD 8(%0), %3; MUL %1, %3, %3; ADD %2, %3, %4", []Op{p, w}, []Op{a, b, sum})
+	} else {
+		AMD64("MOVQ (%0), %2; MOVQ 8(%0), %3; IMULQ %1, %3; LEAQ (%2)(%3*1), %4", []Op{p, w}, []Op{a, b, sum})
+	}
 	Store(sum, ReturnIndex(0))
 	RET()
 }

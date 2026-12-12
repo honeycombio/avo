@@ -36,3 +36,14 @@ loop:
 	BNE     loop
 	MOVD    R3, sum+24(FP)
 	RET
+
+// func Weigh(p *[2]uint64, w uint64) uint64
+TEXT ·Weigh(SB), NOSPLIT, $0-24
+	MOVD w+8(FP), R0
+	MOVD p+0(FP), R1
+	MOVD (R1), R2
+	MOVD 8(R1), R3
+	MUL  R0, R3, R3
+	ADD  R2, R3, R5
+	MOVD R5, ret+16(FP)
+	RET
