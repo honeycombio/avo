@@ -1,10 +1,13 @@
 package printer_test
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/honeycombio/avo/build"
 	"github.com/honeycombio/avo/operand"
+	"github.com/honeycombio/avo/pass"
 	"github.com/honeycombio/avo/printer"
 	"github.com/honeycombio/avo/reg"
 )
@@ -69,4 +72,59 @@ func TestNative(t *testing.T) {
 		}), printer.NewARM64Asm)
 		expectLines(t, out, []string{"LSL R1, R0, R3"}, []string{"LSL $3"})
 	})
+}
+
+// TestNativeScratchVector checks that nothing may be kept in V31, which the
+// lowering of POPCNTQ overwrites, whether the program names it or the allocator
+// picks it.
+func TestNativeScratchVector(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		vecs int // virtual vector registers in use at once
+		phys reg.Register
+		ok   bool
+	}{
+		{"V30", 0, reg.X30, true},
+		{"V31", 0, reg.X31, false},
+		{"31Vectors", 31, nil, true},
+		{"32Vectors", 32, nil, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f, err := foldContext(func(ctx *build.Context) { keepOverPOPCNTQ(ctx, c.vecs, c.phys) }).Result()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := pass.Compile.Execute(f); err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				r := recover()
+				if (r == nil) != c.ok || r != nil && !strings.Contains(fmt.Sprint(r), "V31") {
+					t.Errorf("panic %v; want one about V31: %v", r, !c.ok)
+				}
+			}()
+			if _, err := printer.NewARM64Asm(printer.NewDefaultConfig()).Print(f); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// keepOverPOPCNTQ keeps n virtual vector registers, and phys if it is set, in
+// use over a POPCNTQ.
+func keepOverPOPCNTQ(ctx *build.Context, n int, phys reg.Register) {
+	var vs []reg.Register
+	for range n {
+		vs = append(vs, ctx.XMM())
+	}
+	if phys != nil {
+		vs = append(vs, phys)
+	}
+	for _, v := range vs {
+		ctx.ARM64("FMOVQ (%0), %F1", []operand.Op{reg.RDI}, []operand.Op{v})
+	}
+	ctx.POPCNTQ(reg.RAX, reg.RAX)
+	for _, v := range vs {
+		ctx.ARM64("FMOVQ %F0, (%1)", []operand.Op{v, reg.RDI}, nil)
+	}
 }

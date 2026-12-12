@@ -149,8 +149,9 @@ const (
 	scratchAddr = "R15" // effective-address computation for indexed/RMW operands
 	scratchVal  = "R16" // immediate materialization / RMW value
 
-	// Scratch vector register for lowerings that need one (POPCNT). x86 has
-	// only XMM0-15, which map to V0-V15, so V31 is never allocated.
+	// Scratch vector register for lowerings that need one (POPCNT). X31 would
+	// map to it, so rename refuses X31. Instructions that lower use XMM0-15,
+	// but native ones can name any register, or keep 32 in use at once.
 	scratchVec = "V31"
 )
 
@@ -1140,7 +1141,12 @@ func rename(r reg.Register) string {
 		panic("arm64: non-physical register reached printer (run pass.Compile first)")
 	case reg.KindVector:
 		if ph, ok := r.(reg.Physical); ok {
-			return fmt.Sprintf("V%d", ph.PhysicalIndex())
+			name := fmt.Sprintf("V%d", ph.PhysicalIndex())
+			if name == scratchVec {
+				panic(fmt.Sprintf("arm64: register %s would be %s, which lowerings overwrite; "+
+					"use another, or keep at most 31 vector registers in use at once", r.Asm(), name))
+			}
+			return name
 		}
 		panic("arm64: non-physical vector register reached printer")
 	case reg.KindPseudo, reg.KindOpmask:
