@@ -187,6 +187,11 @@ type Function struct {
 	// LabelTarget maps from label name to the following instruction.
 	LabelTarget map[Label]*Instruction
 
+	// EntryLive is the set of registers live on entry, before allocation. A
+	// physical one holds a value from the caller. Unlike LiveIn of the first
+	// instruction, it accounts for instructions that later passes remove.
+	EntryLive reg.MaskSet
+
 	// Register allocation.
 	Allocation reg.Allocation
 

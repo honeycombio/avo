@@ -174,18 +174,32 @@ func TestARM64Call(t *testing.T) {
 		ctx.RET()
 		return ctx
 	}
-	t.Run("CalleeReadsRegister", func(t *testing.T) {
-		_, err := printCompiledARM64(t, callWith(func(ctx *build.Context) {
+	for _, c := range []struct {
+		name   string
+		helper func(*build.Context)
+	}{
+		{"CalleeReadsRegister", func(ctx *build.Context) {
 			ctx.ADDQ(operand.U32(100), reg.RAX)
-		}, func(ctx *build.Context) {
-			slot := ctx.AllocLocal(8)
-			ctx.MOVQ(ctx.Load(ctx.Param("x"), ctx.GP64()), reg.RAX)
-			ctx.MOVQ(reg.RAX, slot)
-		}), printer.Config{ARM64PromoteStackSlots: true})
-		if err == nil || !strings.Contains(err.Error(), "reads AX from its caller") {
-			t.Fatalf("error %v; want one about AX", err)
-		}
-	})
+		}},
+		// The allocator puts v in AX, which makes the only instruction that
+		// names the argument a self-move, and that is pruned.
+		{"CalleeCopiesRegister", func(ctx *build.Context) {
+			v := ctx.GP64()
+			ctx.MOVQ(reg.RAX, v)
+			ctx.ADDQ(operand.U32(100), v)
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := printCompiledARM64(t, callWith(c.helper, func(ctx *build.Context) {
+				slot := ctx.AllocLocal(8)
+				ctx.MOVQ(ctx.Load(ctx.Param("x"), ctx.GP64()), reg.RAX)
+				ctx.MOVQ(reg.RAX, slot)
+			}), printer.Config{ARM64PromoteStackSlots: true})
+			if err == nil || !strings.Contains(err.Error(), "reads AX from its caller") {
+				t.Fatalf("error %v; want one about AX", err)
+			}
+		})
+	}
 	// Unused results and undefined virtual registers are not arguments.
 	t.Run("NotArguments", func(t *testing.T) {
 		_, err := printCompiledARM64(t, callWith(func(ctx *build.Context) {

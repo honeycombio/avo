@@ -69,6 +69,11 @@ func Liveness(fn *ir.Function) error {
 		}
 	}
 
+	// Instructions are in reverse order, so the entry is the last.
+	if n := len(is); n > 0 {
+		fn.EntryLive = is[n-1].LiveIn.Clone()
+	}
+
 	return nil
 }
 

@@ -64,12 +64,10 @@ func (p *arm64) checkCallee(target string) error {
 		return nil
 	}
 	callee := p.defined[name]
-	is := callee.Instructions()
-	if len(is) == 0 {
-		return nil
-	}
 	args := reg.NewEmptyMaskSet()
-	for id, mask := range is[0].LiveIn {
+	// Not LiveIn of the first instruction: a copy of an argument to a virtual
+	// register is pruned if both are allocated the same register.
+	for id, mask := range callee.EntryLive {
 		if id.IsPhysical() {
 			args.Add(id, mask)
 		}
