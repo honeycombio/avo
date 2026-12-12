@@ -56,27 +56,57 @@ func NewNative(arch, text string, reads, writes []operand.Op) (*Instruction, err
 
 func (n *Native) check(ops, writes []operand.Op) error {
 	for _, op := range ops {
-		r, ok := op.(reg.Register)
-		if !ok {
-			return fmt.Errorf("operand %v is not a register", op)
-		}
-		switch {
-		case r.Kind() != reg.KindGP && r.Kind() != reg.KindVector && r.Kind() != reg.KindOpmask,
-			r.Asm() == "SP":
-			return fmt.Errorf("cannot use %s as an operand", r.Asm())
-		case n.Arch == "arm64" && (r.Kind() == reg.KindOpmask || r.Mask() == reg.S8H.Mask()):
-			return fmt.Errorf("arm64 has no equivalent of register %s", r.Asm())
-		case n.Arch == "arm64" && r.Kind() == reg.KindVector && r.Size() > 16:
-			return fmt.Errorf("arm64 vector registers have 16 bytes, not the %d of %s", r.Size(), r.Asm())
+		if err := n.checkRegister(op); err != nil {
+			return err
 		}
 	}
-	for _, op := range writes {
-		if r := op.(reg.Register); n.Arch == "arm64" && r.Size() < 4 {
+	for _, r := range operandRegisters(writes) {
+		if n.Arch == "arm64" && r.Size() < 4 {
 			// amd64 keeps the rest of the register, and liveness relies on it.
 			return fmt.Errorf("arm64 writes whole registers, not %d bytes", r.Size())
 		}
 	}
+	if err := n.checkStatements(); err != nil {
+		return err
+	}
+	return n.checkPlaceholders(operandRegisters(ops))
+}
 
+// operandRegisters returns the operands that are registers.
+func operandRegisters(ops []operand.Op) []reg.Register {
+	var rs []reg.Register
+	for _, op := range ops {
+		if r, ok := op.(reg.Register); ok {
+			rs = append(rs, r)
+		}
+	}
+	return rs
+}
+
+// checkRegister reports whether op is a register that n can use.
+func (n *Native) checkRegister(op operand.Op) error {
+	r, ok := op.(reg.Register)
+	if !ok {
+		return fmt.Errorf("operand %v is not a register", op)
+	}
+	k := r.Kind()
+	if k != reg.KindGP && k != reg.KindVector && k != reg.KindOpmask || r.Asm() == "SP" {
+		return fmt.Errorf("cannot use %s as an operand", r.Asm())
+	}
+	if n.Arch != "arm64" {
+		return nil
+	}
+	if k == reg.KindOpmask || r.Mask() == reg.S8H.Mask() {
+		return fmt.Errorf("arm64 has no equivalent of register %s", r.Asm())
+	}
+	if k == reg.KindVector && r.Size() > 16 {
+		return fmt.Errorf("arm64 vector registers have 16 bytes, not the %d of %s", r.Size(), r.Asm())
+	}
+	return nil
+}
+
+// checkStatements checks that the text is only instructions that do not branch.
+func (n *Native) checkStatements() error {
 	if strings.ContainsAny(n.Text, "\n\r") {
 		return errors.New("must be a single line")
 	}
@@ -92,16 +122,21 @@ func (n *Native) check(ops, writes []operand.Op) error {
 			return fmt.Errorf("%s would hide control flow from the register allocator", op)
 		}
 	}
-	used := make([]bool, len(ops))
+	return nil
+}
+
+// checkPlaceholders checks that the text names registers only as operands.
+func (n *Native) checkPlaceholders(ops []reg.Register) error {
+	var used []reg.Register
 	for _, m := range placeholder.FindAllStringSubmatch(n.Text, -1) {
 		idx := index(m[2])
 		if idx >= len(ops) {
 			return fmt.Errorf("%s has no operand: there are %d", m[0], len(ops))
 		}
-		if m[1] != "" && (n.Arch != "arm64" || ops[idx].(reg.Register).Kind() != reg.KindVector) {
+		if m[1] != "" && (n.Arch != "arm64" || ops[idx].Kind() != reg.KindVector) {
 			return fmt.Errorf("%s is only for arm64 vector registers", m[0])
 		}
-		used[idx] = true
+		used = append(used, ops[idx])
 	}
 	rest := placeholder.ReplaceAllString(n.Text, "")
 	if strings.Contains(rest, "%") {
@@ -113,15 +148,9 @@ func (n *Native) check(ops, writes []operand.Op) error {
 
 	// An amd64 instruction may use a fixed register without naming it. On
 	// arm64 that cannot work, since the printer picks the register's name.
-	if n.Arch == "arm64" {
-		for idx, op := range ops {
-			named := false
-			for j, other := range ops {
-				named = named || used[j] && other == op
-			}
-			if !named {
-				return fmt.Errorf("operand %%%d is not used", idx)
-			}
+	for idx, r := range ops {
+		if n.Arch == "arm64" && !slices.Contains(used, r) {
+			return fmt.Errorf("operand %%%d is not used", idx)
 		}
 	}
 	return nil
@@ -151,6 +180,7 @@ func (n *Native) Format(arch string, ops []operand.Op, name func(r reg.Register,
 	if arch != n.Arch {
 		return nil, fmt.Errorf("%s instruction %q in %s output: generate one architecture per run and test Target", n.Arch, n.Text, arch)
 	}
+	rs := operandRegisters(ops)
 	var lines [][2]string
 	for _, s := range n.statements() {
 		s = placeholder.ReplaceAllStringFunc(s, func(p string) string {
@@ -159,7 +189,7 @@ func (n *Native) Format(arch string, ops []operand.Op, name func(r reg.Register,
 			if m[1] != "" {
 				view = m[1][0]
 			}
-			return name(ops[index(m[2])].(reg.Register), view)
+			return name(rs[index(m[2])], view)
 		})
 		op, operands, _ := strings.Cut(s, " ")
 		lines = append(lines, [2]string{op, strings.TrimSpace(operands)})

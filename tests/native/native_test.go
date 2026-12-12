@@ -5,6 +5,7 @@ package native
 import (
 	"bytes"
 	"encoding/binary"
+	"slices"
 	"testing"
 )
 
@@ -37,7 +38,7 @@ func TestCopy32(t *testing.T) {
 		if sum := Copy32(&got[0], &src[0], n); sum != want {
 			t.Errorf("n=%d: sum %x, want %x", n, sum, want)
 		}
-		if !bytes.Equal(got, append(src, make([]byte, 8)...)) {
+		if !bytes.Equal(got, slices.Concat(src, make([]byte, 8))) {
 			t.Errorf("n=%d: got %x, want %x", n, got, src)
 		}
 	}
