@@ -9794,3 +9794,71 @@ maddloop:
 	MOVD R7, b+32(FP)
 	MOVD R8, c+40(FP)
 	RET
+
+// func CallMove(dst *byte, src *byte, n int, reps int, x uint64) uint64
+TEXT ·CallMove(SB), NOSPLIT, $48-48
+	MOVD dst+0(FP), R19
+	MOVD reps+24(FP), R0
+	MOVD R0, 40(RSP)
+	MOVD x+32(FP), R20
+
+callMoveLoop:
+	MOVD n+16(FP), R1
+	MOVD R19, 8(RSP)
+	MOVD src+8(FP), R2
+	MOVD R2, 16(RSP)
+	MOVD R1, 24(RSP)
+	ADD  R1, R19, R19
+	MOVD R19, 32(RSP)
+	MOVD R20, 48(RSP)
+	CALL runtime·memmove(SB)
+	MOVD 32(RSP), R19
+	MOVD 48(RSP), R20
+	MOVD $31, R16
+	MUL  R16, R20, R20
+	ADD  $1, R20, R20
+	MOVD 40(RSP), R16
+	SUBS $1, R16, R16
+	MOVD R16, 40(RSP)
+	BNE  callMoveLoop
+	MOVD R20, ret+40(FP)
+	RET
+
+// func CallSub(x uint64, y uint64) uint64
+TEXT ·CallSub(SB), NOSPLIT, $24-24
+	MOVD x+0(FP), R0
+	MOVD R0, 8(RSP)
+	MOVD y+8(FP), R0
+	MOVD R0, 16(RSP)
+	CALL ·Sub(SB)
+	MOVD x+0(FP), R0
+	MOVD 24(RSP), R1
+	EOR  R0, R1, R1
+	MOVD R1, ret+16(FP)
+	RET
+
+// func CallChain(x uint64, y uint64, n int) uint64
+TEXT ·CallChain(SB), NOSPLIT, $32-32
+	MOVD x+0(FP), R19
+	MOVD n+16(FP), R0
+	MOVD R0, 32(RSP)
+
+callChainLoop:
+	MOVD y+8(FP), R0
+	MOVD $0x00000005, R1
+
+callChainInner:
+	ADD  R0, R19, R19
+	EOR  R1, R19, R19
+	SUBS $1, R1, R1
+	BNE  callChainInner
+	MOVD R0, 16(RSP)
+	MOVD R19, 8(RSP)
+	CALL ·Sub(SB)
+	MOVD 24(RSP), R19
+	MOVD 32(RSP), R16
+	SUBS $1, R16, R16
+	MOVD R16, 32(RSP)
+	BNE  callChainLoop
+	MOVD R19, ret+24(FP)
+	RET
