@@ -27,15 +27,16 @@ var (
 	placeholder = regexp.MustCompile(`%(F?)([0-9]+)`)
 	mnemonic    = regexp.MustCompile(`^[A-Z][A-Z0-9_.]*$`)
 
-	// writeback matches the mnemonics that update their base register, and base
-	// the operand that is one: the only operand within parentheses.
+	// writeback matches the mnemonics that update their base register. address
+	// matches the operands that form an address, which are alone in parentheses
+	// but for a scale or extension. The first is the base.
 	writeback = regexp.MustCompile(`\.[PW]$`)
-	base      = regexp.MustCompile(`\(%([0-9]+)\)`)
+	address   = regexp.MustCompile(`\(\s*%([0-9]+)[^(),%]*\)`)
 
 	// Registers and control flow that the register allocator would not see.
 	nativeRegister = map[string]*regexp.Regexp{
 		"amd64": regexp.MustCompile(`\b([ABCD][XLH]|[SD]IB?|[SB]PB?|R[0-9]+[BWL]?|[XYZMK][0-9]+|FP|PC)\b`),
-		"arm64": regexp.MustCompile(`\b([RFV][0-9]+|R[0-9]+_[A-Z]+|RSP|SP|FP|LR|PC|g)\b|\b[RFV]\(`),
+		"arm64": regexp.MustCompile(`\b(([RFVZP]|PN)[0-9]+|R[0-9]+_[A-Z]+|RSP|SP|FP|LR|PC|g)\b|\b([RFVZP]|PN)\(`),
 	}
 	nativeBranch = map[string]*regexp.Regexp{
 		"amd64": regexp.MustCompile(`^(J[A-Z]+|L?CALL|LJMP|I?RET[A-Z]*|LOOP[A-Z]*|SYS(CALL|ENTER|EXIT|RET)[A-Z0-9]*|XBEGIN|XABORT)$`),
@@ -43,7 +44,7 @@ var (
 	}
 
 	// Instructions that move the stack pointer, and assembler directives.
-	nativeStack     = regexp.MustCompile(`^((PUSH|POP)[AF]?[WLQ]?|ENTER|LEAVE[WLQ]?)$`)
+	nativeStack     = regexp.MustCompile(`^((PUSH|POP)[AF]?[WLQ]?|ADJSP|ENTER|LEAVE[WLQ]?)$`)
 	nativeDirective = regexp.MustCompile(`^(TEXT|DATA|GLOBL|FUNCDATA|PCDATA)$`)
 )
 
@@ -57,13 +58,14 @@ func NewNative(arch, text string, reads, writes []operand.Op) (*Instruction, err
 		Outputs:  slices.Clone(writes),
 		Native:   &Native{Arch: arch, Text: text},
 	}
-	if err := i.Native.check(i.Operands, writes); err != nil {
+	if err := i.Native.check(reads, writes); err != nil {
 		return nil, fmt.Errorf("%s instruction %q: %w", arch, text, err)
 	}
 	return i, nil
 }
 
-func (n *Native) check(ops, writes []operand.Op) error {
+func (n *Native) check(reads, writes []operand.Op) error {
+	ops := slices.Concat(reads, writes)
 	for _, op := range ops {
 		if err := n.checkRegister(op); err != nil {
 			return err
@@ -75,7 +77,10 @@ func (n *Native) check(ops, writes []operand.Op) error {
 	if err := n.checkPlaceholders(operandRegisters(ops)); err != nil {
 		return err
 	}
-	return n.checkWriteback(operandRegisters(ops), operandRegisters(writes))
+	if err := n.checkWriteback(operandRegisters(ops), operandRegisters(writes)); err != nil {
+		return err
+	}
+	return n.checkAddresses(operandRegisters(reads), operandRegisters(writes))
 }
 
 // Multiple reports whether the text is more than one instruction, so that some
@@ -189,12 +194,36 @@ func (n *Native) checkWriteback(ops, writes []reg.Register) error {
 		if !writeback.MatchString(op) {
 			continue
 		}
-		m := base.FindStringSubmatch(operands)
+		m := address.FindStringSubmatch(operands)
 		if m == nil {
 			return fmt.Errorf("%s has no base register operand, as in (%%0)", op)
 		}
 		if !slices.Contains(writes, ops[index(m[1])]) {
-			return fmt.Errorf("%s updates its base register %%%s, which must be in the writes too", op, m[1])
+			return fmt.Errorf("%s updates its base register %%%s, which must be in both the reads and the writes", op, m[1])
+		}
+	}
+	return nil
+}
+
+// checkAddresses checks that the registers that form an address are among the
+// reads, or were written by an earlier instruction of the text. Otherwise the
+// register allocator would take them to hold nothing beforehand, and could use
+// them for something else.
+func (n *Native) checkAddresses(reads, writes []reg.Register) error {
+	ops := slices.Concat(reads, writes)
+	set := map[reg.ID]bool{}
+	for _, r := range reads {
+		set[r.ID()] = true
+	}
+	for _, s := range n.statements() {
+		for _, m := range address.FindAllStringSubmatch(s, -1) {
+			if !set[ops[index(m[1])].ID()] {
+				return fmt.Errorf("%q reads %%%s for its address, so it must be in the reads", s, m[1])
+			}
+		}
+		// Any other operand is a write, which this instruction may have made.
+		for _, m := range placeholder.FindAllStringSubmatch(s, -1) {
+			set[ops[index(m[2])].ID()] = true
 		}
 	}
 	return nil
