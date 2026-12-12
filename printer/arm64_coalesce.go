@@ -50,7 +50,8 @@ import (
 //
 // A definition nothing reads may vanish: a web whose only instruction is a load
 // from its slot is coalesced, and the load is a self-move. Registers carry no
-// results out of an ABI0 function, so no caller can observe the difference.
+// results out of an ABI0 function, so no caller can observe the difference, and no
+// arguments into one: checkCalls refuses calls that look as if they did.
 
 // coalescePlan maps a node index to the renamed register families at that
 // instruction: family (x86 physical index) to arm64 register.

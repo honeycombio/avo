@@ -3,6 +3,7 @@ package printer
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -21,20 +22,129 @@ import (
 // value in a register across the call without complaint. checkCalls refuses
 // instead. The amd64 printer leaves this to the author, whose own functions may
 // keep to a private convention; calls that return a result in a register do not
-// lower, as it looks like a register that was live across the call.
+// lower, as it looks like a register that was live across the call. Nor do calls
+// that pass an argument in one: nothing here would keep its value there until
+// the call, and coalescing may remove what looks like a load of no use. That is
+// certain for a callee in the same file, whose registers live on entry are
+// known. For others, a register loaded before the call and never read gives it
+// away.
 
 // checkCalls reports whether the calls in f, if any, can be lowered.
-func checkCalls(f *ir.Function) error {
+func (p *arm64) checkCalls(f *ir.Function) error {
+	if !hasCall(f.Nodes) {
+		return nil
+	}
+	unread := unreadLoads(f.Nodes)
 	for _, i := range f.Instructions() {
 		if i.Opcode != "CALL" {
 			continue
 		}
 		target := i.Operands[0].Asm()
-		if err := checkCall(f, i); err != nil {
+		err := checkCall(f, i)
+		if err == nil {
+			err = p.checkCallee(target)
+		}
+		if r, ok := unread[i]; ok && err == nil {
+			err = fmt.Errorf("%s is loaded before the call but never read: pass arguments in the frame (AllocLocal), or remove the load", r)
+		}
+		if err != nil {
 			return fmt.Errorf("arm64: %s: CALL %s: %w", f.Name, target, err)
 		}
 	}
 	return nil
+}
+
+// checkCallee checks that the function called by target takes no arguments in
+// registers, if it is in this file. Only physical registers can be arguments: a
+// virtual one live on entry is just undefined, as when an instruction replaces
+// part of it.
+func (p *arm64) checkCallee(target string) error {
+	name, _, ok := splitTarget(target)
+	if !ok || p.defined[name] == nil {
+		return nil
+	}
+	callee := p.defined[name]
+	is := callee.Instructions()
+	if len(is) == 0 {
+		return nil
+	}
+	args := reg.NewEmptyMaskSet()
+	for id, mask := range is[0].LiveIn {
+		if id.IsPhysical() {
+			args.Add(id, mask)
+		}
+	}
+	if live := liveRegisters(args, callee.Allocation); len(live) > 0 {
+		return fmt.Errorf("it reads %s from its caller: pass arguments in the frame (AllocLocal)", strings.Join(live, ", "))
+	}
+	return nil
+}
+
+// unreadLoads returns, for each call, a register that was loaded before it and
+// that nothing can read, if there is one. Only moves, LEA and zeroing count:
+// other instructions may have results that are not wanted.
+func unreadLoads(nodes []ir.Node) map[*ir.Instruction]string {
+	g, ok := buildCFG(nodes)
+	if !ok {
+		return nil // only JMP out of the function, which does not lower
+	}
+	found := map[*ir.Instruction]string{}
+	for k, i := range g.ins {
+		r, ok := loadedRegister(i)
+		if !ok {
+			continue
+		}
+		for _, c := range unreadAtCalls(g, k, r) {
+			if _, dup := found[c]; !dup {
+				found[c] = r.Asm()
+			}
+		}
+	}
+	return found
+}
+
+// loadedRegister returns the register i loads, if that is all i does.
+func loadedRegister(i *ir.Instruction) (reg.Register, bool) {
+	n := len(i.Operands)
+	if n < 2 {
+		return nil, false
+	}
+	zero := strings.HasPrefix(i.Opcode, "XOR") && i.Operands[0] == i.Operands[n-1]
+	if !zero && !strings.HasPrefix(i.Opcode, "MOV") && !strings.HasPrefix(i.Opcode, "LEA") {
+		return nil, false
+	}
+	r, ok := i.Operands[n-1].(reg.Register)
+	return r, ok
+}
+
+// unreadAtCalls returns the calls that the value instruction k gives r can
+// reach, or none if something reads it.
+func unreadAtCalls(g cfg, k int, r reg.Register) []*ir.Instruction {
+	names := func(rs []reg.Register) bool {
+		return slices.ContainsFunc(rs, func(s reg.Register) bool { return s.ID() == r.ID() })
+	}
+	var calls []*ir.Instruction
+	seen := make([]bool, len(g.ins))
+	work := slices.Clone(g.succ[k])
+	for len(work) > 0 {
+		j := work[len(work)-1]
+		work = work[:len(work)-1]
+		if seen[j] {
+			continue
+		}
+		seen[j] = true
+		i := g.ins[j]
+		switch {
+		case names(i.InputRegisters()):
+			return nil
+		case i.Opcode == "CALL":
+			calls = append(calls, i)
+		case names(i.OutputRegisters()):
+		default:
+			work = append(work, g.succ[j]...)
+		}
+	}
+	return calls
 }
 
 func checkCall(f *ir.Function, i *ir.Instruction) error {
@@ -86,11 +196,30 @@ func liveRegisters(s reg.MaskSet, a reg.Allocation) []string {
 // callTarget returns the symbol to call for target. Functions of the file being
 // printed are called by the names they were given on arm64.
 func (p *arm64) callTarget(target string) string {
-	name, ok := strings.CutPrefix(strings.TrimSuffix(target, "(SB)"), dot)
-	if ok && p.defined[name] {
-		return dot + arm64Name(name) + "(SB)"
+	name, rest, ok := splitTarget(target)
+	if ok && p.defined[name] != nil {
+		return dot + arm64Name(name) + rest
 	}
 	return target
+}
+
+// splitTarget splits a symbol of this package into its name and what follows:
+// "(SB)", perhaps after an ABI or a zero offset. A file-local symbol is not
+// one, as avo's functions never are.
+func splitTarget(target string) (name, rest string, ok bool) {
+	s, ok := strings.CutPrefix(target, dot)
+	if !ok {
+		return "", "", false
+	}
+	end := strings.IndexAny(s, "<+(")
+	if end < 0 {
+		return "", "", false
+	}
+	switch rest = s[end:]; rest {
+	case "(SB)", "+0(SB)", "<ABI0>(SB)":
+		return s[:end], rest, true
+	}
+	return "", "", false
 }
 
 // Promoted stack slots and calls.

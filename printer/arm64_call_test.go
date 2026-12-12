@@ -73,6 +73,8 @@ func TestARM64Call(t *testing.T) {
 			ctx.SignatureExpr("func()")
 			if name == "caller" {
 				ctx.CALL(operand.LabelRef("·callee_amd64(SB)"))
+				ctx.CALL(operand.LabelRef("·callee_amd64<ABI0>(SB)"))
+				ctx.CALL(operand.LabelRef("·callee_amd64+0(SB)"))
 				ctx.CALL(operand.LabelRef("·elsewhere_amd64(SB)"))
 			}
 			ctx.RET()
@@ -82,7 +84,7 @@ func TestARM64Call(t *testing.T) {
 			t.Fatal(err)
 		}
 		expectLines(t, out, []string{
-			"TEXT ·callee_arm64(SB)", "CALL ·callee_arm64(SB)", "CALL ·elsewhere_amd64(SB)",
+			"TEXT ·callee_arm64(SB)", "CALL ·callee_arm64(SB)", "CALL ·callee_arm64<ABI0>(SB)", "CALL ·callee_arm64+0(SB)", "CALL ·elsewhere_amd64(SB)",
 		}, nil)
 	})
 
@@ -116,6 +118,24 @@ func TestARM64Call(t *testing.T) {
 			ctx.CALL(operand.LabelRef("·f(SB)"))
 			ctx.INCQ(reg.RAX)
 		}, "AX would be overwritten"},
+		{"RegisterArgument", func(ctx *build.Context) {
+			ctx.MOVQ(ctx.Load(ctx.Param("p"), ctx.GP64()), reg.RAX)
+			ctx.CALL(operand.LabelRef("·f(SB)"))
+		}, "AX is loaded before the call but never read"},
+		{"RegisterArgumentOnOnePath", func(ctx *build.Context) {
+			ctx.XORL(reg.ESI, reg.ESI)
+			ctx.CMPQ(reg.RAX, operand.U8(1))
+			ctx.JEQ(operand.LabelRef("other"))
+			ctx.CALL(memmove)
+			ctx.JMP(operand.LabelRef("done"))
+			ctx.Label("other")
+			ctx.MOVQ(operand.U32(1), reg.RSI)
+			ctx.Label("done")
+		}, "SI is loaded before the call but never read"},
+		{"VectorArgument", func(ctx *build.Context) {
+			ctx.MOVOU(operand.Mem{Base: ctx.Load(ctx.Param("p"), ctx.GP64())}, reg.X3)
+			ctx.CALL(memmove)
+		}, "X3 is loaded before the call but never read"},
 		{"LocalLabel", func(ctx *build.Context) {
 			ctx.CALL(operand.LabelRef("somewhere"))
 		}, "must be a function symbol"},
@@ -139,6 +159,47 @@ func TestARM64Call(t *testing.T) {
 			}
 		})
 	}
+	// A callee in the same file is known to read a register, even if the caller
+	// does too and so gives no sign of it.
+	callWith := func(helper, caller func(*build.Context)) *build.Context {
+		ctx := build.NewContext()
+		ctx.Function("helper")
+		ctx.SignatureExpr("func()")
+		helper(ctx)
+		ctx.RET()
+		ctx.Function("f")
+		ctx.SignatureExpr("func(x uint64)")
+		caller(ctx)
+		ctx.CALL(operand.LabelRef("·helper(SB)"))
+		ctx.RET()
+		return ctx
+	}
+	t.Run("CalleeReadsRegister", func(t *testing.T) {
+		_, err := printCompiledARM64(t, callWith(func(ctx *build.Context) {
+			ctx.ADDQ(operand.U32(100), reg.RAX)
+		}, func(ctx *build.Context) {
+			slot := ctx.AllocLocal(8)
+			ctx.MOVQ(ctx.Load(ctx.Param("x"), ctx.GP64()), reg.RAX)
+			ctx.MOVQ(reg.RAX, slot)
+		}), printer.Config{ARM64PromoteStackSlots: true})
+		if err == nil || !strings.Contains(err.Error(), "reads AX from its caller") {
+			t.Fatalf("error %v; want one about AX", err)
+		}
+	})
+	// Unused results and undefined virtual registers are not arguments.
+	t.Run("NotArguments", func(t *testing.T) {
+		_, err := printCompiledARM64(t, callWith(func(ctx *build.Context) {
+			ctx.INCQ(ctx.GP64())
+		}, func(ctx *build.Context) {
+			slot := ctx.AllocLocal(8)
+			ctx.Load(ctx.Param("x"), reg.RAX)
+			ctx.MULQ(reg.RAX) // DX is not used
+			ctx.MOVQ(reg.RAX, slot)
+		}), printer.Config{})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
 	t.Run("FlagsAcross", func(t *testing.T) {
 		defer func() {
 			if recover() == nil {

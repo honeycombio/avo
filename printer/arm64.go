@@ -54,9 +54,9 @@ type arm64 struct {
 	cfg Config
 	prnt.Generator
 
-	// defined holds the names of the functions in the file being printed, which
-	// callTarget renames.
-	defined map[string]bool
+	// defined holds the functions in the file being printed, which callTarget
+	// renames.
+	defined map[string]*ir.Function
 
 	// pending buffers lowered instructions (opcode, operands) so a block can be
 	// flushed with operands column-aligned, matching the goasm printer (and thus
@@ -572,9 +572,9 @@ func (p *arm64) promoted(op operand.Op) (string, bool) {
 func (p *arm64) Print(f *ir.File) ([]byte, error) {
 	p.header(f)
 	twins := collectTwins(f)
-	p.defined = make(map[string]bool)
+	p.defined = make(map[string]*ir.Function)
 	for _, fn := range f.Functions() {
-		p.defined[fn.Name] = true
+		p.defined[fn.Name] = fn
 	}
 	for _, s := range f.Sections {
 		switch s := s.(type) {
@@ -718,7 +718,7 @@ func (p *arm64) function(f *ir.Function, twins map[string]twinPair) {
 		return
 	}
 	name := arm64Name(f.Name)
-	if err := checkCalls(f); err != nil {
+	if err := p.checkCalls(f); err != nil {
 		p.AddError(err)
 		return
 	}
