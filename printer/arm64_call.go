@@ -27,7 +27,7 @@ import (
 // the call, and coalescing may remove what looks like a load of no use. That is
 // certain for a callee in the same file, whose registers live on entry are
 // known. For others, a register loaded before the call and never read gives it
-// away.
+// away, but one that is computed, as by ADDQ, goes unnoticed.
 
 // checkCalls reports whether the calls in f, if any, can be lowered.
 func (p *arm64) checkCalls(f *ir.Function) error {
@@ -194,11 +194,12 @@ func liveRegisters(s reg.MaskSet, a reg.Allocation) []string {
 }
 
 // callTarget returns the symbol to call for target. Functions of the file being
-// printed are called by the names they were given on arm64.
+// printed are called by the names they were given on arm64, and those skipped in
+// favor of a twin by the twin's.
 func (p *arm64) callTarget(target string) string {
 	name, rest, ok := splitTarget(target)
-	if ok && p.defined[name] != nil {
-		return dot + arm64Name(name) + rest
+	if fn := p.defined[name]; ok && fn != nil {
+		return dot + arm64Name(fn.Name) + rest
 	}
 	return target
 }

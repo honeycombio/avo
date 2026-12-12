@@ -54,8 +54,8 @@ type arm64 struct {
 	cfg Config
 	prnt.Generator
 
-	// defined holds the functions in the file being printed, which callTarget
-	// renames.
+	// defined maps the name of each function in the file being printed to the
+	// function emitted for it: itself, or its twin if it is skipped.
 	defined map[string]*ir.Function
 
 	// pending buffers lowered instructions (opcode, operands) so a block can be
@@ -572,10 +572,7 @@ func (p *arm64) promoted(op operand.Op) (string, bool) {
 func (p *arm64) Print(f *ir.File) ([]byte, error) {
 	p.header(f)
 	twins := collectTwins(f)
-	p.defined = make(map[string]*ir.Function)
-	for _, fn := range f.Functions() {
-		p.defined[fn.Name] = fn
-	}
+	p.defined = p.emittedFunctions(f, twins)
 	for _, s := range f.Sections {
 		switch s := s.(type) {
 		case *ir.Function:
@@ -647,6 +644,32 @@ func collectTwins(f *ir.File) map[string]twinPair {
 	return twins
 }
 
+// skipped reports whether the function of the given name is not emitted, in
+// favor of its twin.
+func (p *arm64) skipped(name string, twins map[string]twinPair) bool {
+	t := twins[logicalName(name)]
+	return t.generic && t.bmi2 && strings.Contains(name, "bmi2") != p.cfg.ARM64PreferBMI2
+}
+
+// emittedFunctions maps the name of each function in f to the function emitted
+// for it.
+func (p *arm64) emittedFunctions(f *ir.File, twins map[string]twinPair) map[string]*ir.Function {
+	emitted := make(map[string]*ir.Function) // by logical name
+	for _, fn := range f.Functions() {
+		if !p.skipped(fn.Name, twins) {
+			emitted[logicalName(fn.Name)] = fn
+		}
+	}
+	defined := make(map[string]*ir.Function)
+	for _, fn := range f.Functions() {
+		defined[fn.Name] = fn
+		if p.skipped(fn.Name, twins) {
+			defined[fn.Name] = emitted[logicalName(fn.Name)]
+		}
+	}
+	return defined
+}
+
 func (p *arm64) header(f *ir.File) {
 	p.Comment(p.cfg.GeneratedWarning())
 	p.Comment("EXPERIMENTAL arm64 output lowered from an amd64 avo program.")
@@ -708,7 +731,7 @@ func (p *arm64) function(f *ir.Function, twins map[string]twinPair) {
 	// this is a measure-and-choose knob, not a default preference. A function
 	// with only one variant (no twin to choose between) is always lowered.
 	isBMI2 := strings.Contains(f.Name, "bmi2")
-	if t := twins[logicalName(f.Name)]; t.generic && t.bmi2 && isBMI2 != p.cfg.ARM64PreferBMI2 {
+	if p.skipped(f.Name, twins) {
 		p.NL()
 		label := "generic"
 		if p.cfg.ARM64PreferBMI2 {

@@ -214,3 +214,51 @@ func TestARM64Call(t *testing.T) {
 		}), printer.Config{})
 	})
 }
+
+// TestARM64CallTwins checks calls to a generic function and its BMI2 twin, of
+// which only one is emitted: calls to either go to that one, and it is the one
+// whose registers matter.
+func TestARM64CallTwins(t *testing.T) {
+	for _, c := range []struct {
+		name       string
+		generic    string
+		call       string
+		preferBMI2 bool
+		readsAX    string // the variant that takes an argument in AX
+		want       string // the call emitted, or empty if refused
+	}{
+		{"SkippedBMI2", "h_amd64", "h_bmi2", false, "", "CALL ·h_arm64(SB)"},
+		{"SkippedBMI2NoSuffix", "h", "h_bmi2", false, "", "CALL ·h(SB)"},
+		{"EmittedNoSuffix", "h", "h", false, "", "CALL ·h(SB)"},
+		{"SkippedGeneric", "h", "h", true, "", "CALL ·h_arm64(SB)"},
+		{"EmittedReadsRegister", "h_amd64", "h_bmi2", false, "h_amd64", ""},
+		{"SkippedReadsRegister", "h_amd64", "h_bmi2", false, "h_bmi2", "CALL ·h_arm64(SB)"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := build.NewContext()
+			for _, name := range []string{c.generic, "h_bmi2"} {
+				ctx.Function(name)
+				ctx.SignatureExpr("func()")
+				if name == c.readsAX {
+					ctx.INCQ(reg.RAX)
+				}
+				ctx.RET()
+			}
+			ctx.Function("caller")
+			ctx.SignatureExpr("func()")
+			ctx.CALL(operand.LabelRef("·" + c.call + "(SB)"))
+			ctx.RET()
+			out, err := printCompiledARM64(t, ctx, printer.Config{ARM64PreferBMI2: c.preferBMI2})
+			if c.want == "" {
+				if err == nil || !strings.Contains(err.Error(), "reads AX from its caller") {
+					t.Fatalf("error %v; want one about AX", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			expectLines(t, out, []string{c.want}, nil)
+		})
+	}
+}
