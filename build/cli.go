@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/honeycombio/avo/ir"
 	"github.com/honeycombio/avo/pass"
 	"github.com/honeycombio/avo/printer"
 )
@@ -64,6 +65,7 @@ type Flags struct {
 	pkg            string
 	arch           string
 	only           string // the one of the architectures in arch to generate, if set
+	stubsFile      string // where to write stubs instead of stdout, if set
 	arm64BMI2      bool
 	arm64PromoSlot bool
 	arm64VecPair   bool
@@ -84,7 +86,10 @@ var archPrinter = map[string]printer.Builder{
 // NewFlags initializes avo flags for the given FlagSet.
 func NewFlags(fs *flag.FlagSet) *Flags {
 	f := &Flags{only: os.Getenv(onlyArchEnv)}
-	_ = os.Unsetenv(onlyArchEnv) // it is not for other programs that this one may run
+	f.stubsFile = os.Getenv(stubsFileEnv)
+	for _, env := range []string{onlyArchEnv, stubsFileEnv} {
+		_ = os.Unsetenv(env) // it is not for other programs that this one may run
+	}
 
 	f.errout = newOutputValue(os.Stderr)
 	fs.Var(f.errout, "log", "diagnostics output")
@@ -102,7 +107,7 @@ func NewFlags(fs *flag.FlagSet) *Flags {
 	fs.BoolVar(&f.arm64PromoSlot, "arm64-promote-stack-slots", false, "EXPERIMENTAL arm64 lowering: keep whole-8-byte frame slots in spare arm64 registers instead of the stack, folding away most of their loads and stores (measure)")
 	fs.BoolVar(&f.arm64VecPair, "arm64-pair-vector-moves", false, "EXPERIMENTAL arm64 lowering: pair adjacent 16-byte vector loads or stores into FLDPQ/FSTPQ (measure)")
 
-	f.goasm = newLazyPrinterValue(printer.NewGoAsm, os.Stdout)
+	f.goasm = newLazyPrinterValue(printer.NewGoAsm, stdout)
 	fs.Var(f.goasm, "out", "assembly output (or, with -arch, the base path)")
 
 	f.arm64 = newLazyPrinterValue(printer.NewARM64Asm, nil)
@@ -126,15 +131,9 @@ func (f *Flags) Config() *Config {
 	pc.ARM64PromoteStackSlots = f.arm64PromoSlot
 	pc.ARM64PairVectorMoves = f.arm64VecPair
 
-	passes := []pass.Interface{pass.Compile}
-	if f.arch != "" {
-		passes = append(passes, f.archPasses(pc)...)
-	} else {
-		for _, pv := range f.printers {
-			if p := pv.Build(pc); p != nil {
-				passes = append(passes, p)
-			}
-		}
+	passes, err := f.passes(pc)
+	if err != nil {
+		passes = []pass.Interface{pass.Func(func(*ir.File) error { return err })}
 	}
 
 	cfg := &Config{
@@ -160,36 +159,39 @@ func (f *Flags) targets() ([]string, error) {
 		return nil, errors.New("Target needs -arch rather than -arm64")
 	}
 	var archs []string
-	for _, arch := range f.archs() {
+	for _, arch := range strings.Split(f.arch, ",") {
+		arch = strings.TrimSpace(arch)
+		if arch == "" || slices.Contains(archs, arch) {
+			continue
+		}
 		if _, ok := archPrinter[arch]; !ok {
 			return nil, fmt.Errorf("-arch %q not supported (have amd64, arm64)", arch)
 		}
 		archs = append(archs, arch)
 	}
-	if len(archs) == 0 {
+	switch {
+	case len(archs) == 0:
 		return nil, fmt.Errorf("no architecture in -arch %q", f.arch)
+	case f.arm64.filename != "":
+		return nil, errors.New("-arch and -arm64 cannot be used together")
+	case len(archs) > 1 && toStdout(f.goasm.filename):
+		return nil, fmt.Errorf("-arch %s needs a file name for -out, from which it makes one for each", f.arch)
+	case slices.Contains(archs, f.only):
+		return []string{f.only}, nil
 	}
 	return archs, nil
 }
 
-// archs returns the architectures in -arch that are to be generated.
-func (f *Flags) archs() []string {
-	var archs []string
-	for _, arch := range strings.Split(f.arch, ",") {
-		arch = strings.TrimSpace(arch)
-		if arch != "" && !slices.Contains(archs, arch) {
-			archs = append(archs, arch)
-		}
-	}
-	if slices.Contains(archs, f.only) {
-		return []string{f.only}
-	}
-	return archs
-}
+// toStdout reports whether the output for a filename goes to stdout.
+func toStdout(filename string) bool { return filename == "" || filename == "-" }
 
 // onlyArchEnv is the environment variable with which runForEach has the program
 // generate one of the architectures in -arch.
 const onlyArchEnv = "AVO_ONLY_ARCH"
+
+// stubsFileEnv is the environment variable with which runForEach has the program
+// write stubs to a file rather than stdout.
+const stubsFileEnv = "AVO_STUBS_FILE"
 
 // runForEach runs this program again for each architecture, with the same
 // arguments. Both runs write the same stubs, so those have to be equal.
@@ -198,50 +200,107 @@ func (f *Flags) runForEach(archs []string) error {
 	if err != nil {
 		return err
 	}
+	env, stubsFile := os.Environ(), f.stubs.filename
+	if stubsFile == "-" {
+		dir, err := os.MkdirTemp("", "avo")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(dir)
+		stubsFile = filepath.Join(dir, "stubs.go")
+		env = append(env, stubsFileEnv+"="+stubsFile)
+	}
 	var stubs []byte
 	for n, arch := range archs {
 		cmd := exec.Command(exe, os.Args[1:]...)
-		cmd.Env = append(os.Environ(), onlyArchEnv+"="+arch)
+		cmd.Env = append(slices.Clone(env), onlyArchEnv+"="+arch)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("generating %s: %w", arch, err)
 		}
-		if f.stubs.filename == "" || f.stubs.filename == "-" {
+		if stubsFile == "" {
 			continue
 		}
-		b, err := os.ReadFile(f.stubs.filename)
+		b, err := os.ReadFile(stubsFile)
 		if err != nil {
 			return err
 		}
 		if n > 0 && !bytes.Equal(b, stubs) {
-			return fmt.Errorf("stubs for %s and %s differ: declare the same functions for both, or run the generator for each with its own -stubs", archs[0], arch)
+			return errStubsDiffer
 		}
 		stubs = b
 	}
-	return nil
+	if f.stubs.filename == "-" {
+		_, err = os.Stdout.Write(stubs)
+	}
+	return err
 }
 
-// archPasses builds one output pass per GOARCH listed in -arch, deriving the
-// output filename from the -out base (e.g. base "x.s" + "arm64" -> "x_arm64.s").
-func (f *Flags) archPasses(pc printer.Config) []pass.Interface {
-	base := f.goasm.filename
-	var passes []pass.Interface
-	for _, arch := range f.archs() {
-		build, ok := archPrinter[arch]
-		if !ok {
-			panic(fmt.Sprintf("avo: -arch %q not supported (have amd64, arm64)", arch))
+// errStubsDiffer is the error for functions that are not the same on amd64 and
+// arm64, and can therefore not be declared in one file.
+var errStubsDiffer = errors.New("stubs for amd64 and arm64 differ: declare the same functions for both, " +
+	"with names that do not end in _amd64 or _bmi2 as those change for arm64, or run the generator for each with its own -stubs")
+
+// passes returns the passes that compile a file and write what the flags ask for.
+func (f *Flags) passes(pc printer.Config) ([]pass.Interface, error) {
+	passes := []pass.Interface{pass.Compile}
+	archs := []string{"amd64"}
+	if f.arch != "" {
+		var err error
+		if archs, err = f.targets(); err != nil {
+			return nil, err
 		}
-		w, err := createOutput(archFilename(base, arch))
-		if err != nil {
-			panic(err)
+	} else if f.arm64.filename != "" {
+		archs = append(archs, "arm64")
+	}
+
+	if f.stubs.filename != "" {
+		switch {
+		case len(archs) > 1:
+			passes = append(passes, pass.Func(func(file *ir.File) error { return checkStubs(pc, file) }))
+		case archs[0] == "arm64":
+			f.stubs.Builder = printer.NewARM64Stubs
 		}
-		passes = append(passes, &pass.Output{Writer: w, Printer: build(pc)})
+		if f.stubsFile != "" && f.stubs.filename == "-" {
+			f.stubs.filename = f.stubsFile
+		}
 	}
-	// Stubs are architecture-independent; emit them once if requested.
-	if p := f.stubs.Build(pc); p != nil {
-		passes = append(passes, p)
+
+	printers := f.printers
+	if f.arch != "" {
+		for _, arch := range archs {
+			// The base x.s becomes x_arm64.s.
+			out := newLazyPrinterValue(archPrinter[arch], stdout)
+			if !toStdout(f.goasm.filename) {
+				out.filename = archFilename(f.goasm.filename, arch)
+			}
+			passes = append(passes, out.Build(pc))
+		}
+		printers = []*printerValue{f.stubs}
 	}
-	return passes
+	for _, pv := range printers {
+		if p := pv.Build(pc); p != nil {
+			passes = append(passes, p)
+		}
+	}
+	return passes, nil
+}
+
+// checkStubs checks that one file can declare the functions for both
+// architectures.
+func checkStubs(pc printer.Config, file *ir.File) error {
+	amd64, err := printer.NewStubs(pc).Print(file)
+	if err != nil {
+		return err
+	}
+	arm64, err := printer.NewARM64Stubs(pc).Print(file)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(amd64, arm64) {
+		return errStubsDiffer
+	}
+	return nil
 }
 
 // archFilename inserts _GOARCH before the extension of base.
@@ -283,7 +342,7 @@ func (o *outputValue) Set(s string) error {
 // createOutput opens a writer for the given filename ("-" means stdout).
 func createOutput(filename string) (io.WriteCloser, error) {
 	if filename == "-" {
-		return nopwritecloser{os.Stdout}, nil
+		return stdout, nil
 	}
 	return os.Create(filename)
 }
@@ -335,6 +394,9 @@ func (p *printerValue) Build(cfg printer.Config) pass.Interface {
 		Printer: p.Builder(cfg),
 	}
 }
+
+// stdout is not closed, as more than one output can go there.
+var stdout = nopwritecloser{os.Stdout}
 
 // nopwritecloser wraps a Writer and provides a null implementation of Close().
 type nopwritecloser struct {

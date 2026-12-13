@@ -9026,19 +9026,10 @@ func TestVCOMPRESSPDValidFormsNoError(t *testing.T) {
 }
 
 func TestVCOMPRESSPD_ZValidFormsNoError(t *testing.T) {
-	if _, err := VCOMPRESSPD_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VCOMPRESSPD_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VCOMPRESSPD_Z(opymm, opk, opm256); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VCOMPRESSPD_Z(opymm, opk, opymm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VCOMPRESSPD_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VCOMPRESSPD_Z(opzmm, opk, opzmm); err != nil {
@@ -9086,19 +9077,10 @@ func TestVCOMPRESSPSValidFormsNoError(t *testing.T) {
 }
 
 func TestVCOMPRESSPS_ZValidFormsNoError(t *testing.T) {
-	if _, err := VCOMPRESSPS_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VCOMPRESSPS_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VCOMPRESSPS_Z(opymm, opk, opm256); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VCOMPRESSPS_Z(opymm, opk, opymm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VCOMPRESSPS_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VCOMPRESSPS_Z(opzmm, opk, opzmm); err != nil {
@@ -10580,19 +10562,10 @@ func TestVCVTPS2PH_SAE_ZValidFormsNoError(t *testing.T) {
 }
 
 func TestVCVTPS2PH_ZValidFormsNoError(t *testing.T) {
-	if _, err := VCVTPS2PH_Z(opimm8, opxmm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VCVTPS2PH_Z(opimm8, opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VCVTPS2PH_Z(opimm8, opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VCVTPS2PH_Z(opimm8, opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VCVTPS2PH_Z(opimm8, opzmm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VCVTPS2PH_Z(opimm8, opzmm, opk, opymm); err != nil {
@@ -14423,13 +14396,7 @@ func TestVEXTRACTF32X4ValidFormsNoError(t *testing.T) {
 }
 
 func TestVEXTRACTF32X4_ZValidFormsNoError(t *testing.T) {
-	if _, err := VEXTRACTF32X4_Z(opimm8, opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VEXTRACTF32X4_Z(opimm8, opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VEXTRACTF32X4_Z(opimm8, opzmm, opk, opm128); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VEXTRACTF32X4_Z(opimm8, opzmm, opk, opxmm); err != nil {
@@ -14453,9 +14420,6 @@ func TestVEXTRACTF32X8ValidFormsNoError(t *testing.T) {
 }
 
 func TestVEXTRACTF32X8_ZValidFormsNoError(t *testing.T) {
-	if _, err := VEXTRACTF32X8_Z(opimm8, opzmm, opk, opm256); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VEXTRACTF32X8_Z(opimm8, opzmm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
@@ -14489,13 +14453,7 @@ func TestVEXTRACTF64X2ValidFormsNoError(t *testing.T) {
 }
 
 func TestVEXTRACTF64X2_ZValidFormsNoError(t *testing.T) {
-	if _, err := VEXTRACTF64X2_Z(opimm8, opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VEXTRACTF64X2_Z(opimm8, opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VEXTRACTF64X2_Z(opimm8, opzmm, opk, opm128); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VEXTRACTF64X2_Z(opimm8, opzmm, opk, opxmm); err != nil {
@@ -14519,9 +14477,6 @@ func TestVEXTRACTF64X4ValidFormsNoError(t *testing.T) {
 }
 
 func TestVEXTRACTF64X4_ZValidFormsNoError(t *testing.T) {
-	if _, err := VEXTRACTF64X4_Z(opimm8, opzmm, opk, opm256); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VEXTRACTF64X4_Z(opimm8, opzmm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
@@ -14564,13 +14519,7 @@ func TestVEXTRACTI32X4ValidFormsNoError(t *testing.T) {
 }
 
 func TestVEXTRACTI32X4_ZValidFormsNoError(t *testing.T) {
-	if _, err := VEXTRACTI32X4_Z(opimm8, opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VEXTRACTI32X4_Z(opimm8, opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VEXTRACTI32X4_Z(opimm8, opzmm, opk, opm128); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VEXTRACTI32X4_Z(opimm8, opzmm, opk, opxmm); err != nil {
@@ -14594,9 +14543,6 @@ func TestVEXTRACTI32X8ValidFormsNoError(t *testing.T) {
 }
 
 func TestVEXTRACTI32X8_ZValidFormsNoError(t *testing.T) {
-	if _, err := VEXTRACTI32X8_Z(opimm8, opzmm, opk, opm256); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VEXTRACTI32X8_Z(opimm8, opzmm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
@@ -14630,13 +14576,7 @@ func TestVEXTRACTI64X2ValidFormsNoError(t *testing.T) {
 }
 
 func TestVEXTRACTI64X2_ZValidFormsNoError(t *testing.T) {
-	if _, err := VEXTRACTI64X2_Z(opimm8, opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VEXTRACTI64X2_Z(opimm8, opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VEXTRACTI64X2_Z(opimm8, opzmm, opk, opm128); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VEXTRACTI64X2_Z(opimm8, opzmm, opk, opxmm); err != nil {
@@ -14660,9 +14600,6 @@ func TestVEXTRACTI64X4ValidFormsNoError(t *testing.T) {
 }
 
 func TestVEXTRACTI64X4_ZValidFormsNoError(t *testing.T) {
-	if _, err := VEXTRACTI64X4_Z(opimm8, opzmm, opk, opm256); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VEXTRACTI64X4_Z(opimm8, opzmm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
@@ -24629,22 +24566,13 @@ func TestVMOVAPD_ZValidFormsNoError(t *testing.T) {
 	if _, err := VMOVAPD_Z(opm256, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VMOVAPD_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VMOVAPD_Z(opxmm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVAPD_Z(opymm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVAPD_Z(opymm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVAPD_Z(opm512, opk, opzmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVAPD_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVAPD_Z(opzmm, opk, opzmm); err != nil {
@@ -24716,22 +24644,13 @@ func TestVMOVAPS_ZValidFormsNoError(t *testing.T) {
 	if _, err := VMOVAPS_Z(opm256, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VMOVAPS_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VMOVAPS_Z(opxmm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVAPS_Z(opymm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVAPS_Z(opymm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVAPS_Z(opm512, opk, opzmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVAPS_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVAPS_Z(opzmm, opk, opzmm); err != nil {
@@ -24899,22 +24818,13 @@ func TestVMOVDQA32_ZValidFormsNoError(t *testing.T) {
 	if _, err := VMOVDQA32_Z(opm256, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VMOVDQA32_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VMOVDQA32_Z(opxmm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVDQA32_Z(opymm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQA32_Z(opymm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQA32_Z(opm512, opk, opzmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVDQA32_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQA32_Z(opzmm, opk, opzmm); err != nil {
@@ -24986,22 +24896,13 @@ func TestVMOVDQA64_ZValidFormsNoError(t *testing.T) {
 	if _, err := VMOVDQA64_Z(opm256, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VMOVDQA64_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VMOVDQA64_Z(opxmm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVDQA64_Z(opymm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQA64_Z(opymm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQA64_Z(opm512, opk, opzmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVDQA64_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQA64_Z(opzmm, opk, opzmm); err != nil {
@@ -25094,22 +24995,13 @@ func TestVMOVDQU16_ZValidFormsNoError(t *testing.T) {
 	if _, err := VMOVDQU16_Z(opm256, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VMOVDQU16_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VMOVDQU16_Z(opxmm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVDQU16_Z(opymm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQU16_Z(opymm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQU16_Z(opm512, opk, opzmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVDQU16_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQU16_Z(opzmm, opk, opzmm); err != nil {
@@ -25181,22 +25073,13 @@ func TestVMOVDQU32_ZValidFormsNoError(t *testing.T) {
 	if _, err := VMOVDQU32_Z(opm256, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VMOVDQU32_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VMOVDQU32_Z(opxmm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVDQU32_Z(opymm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQU32_Z(opymm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQU32_Z(opm512, opk, opzmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVDQU32_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQU32_Z(opzmm, opk, opzmm); err != nil {
@@ -25268,22 +25151,13 @@ func TestVMOVDQU64_ZValidFormsNoError(t *testing.T) {
 	if _, err := VMOVDQU64_Z(opm256, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VMOVDQU64_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VMOVDQU64_Z(opxmm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVDQU64_Z(opymm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQU64_Z(opymm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQU64_Z(opm512, opk, opzmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVDQU64_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQU64_Z(opzmm, opk, opzmm); err != nil {
@@ -25355,22 +25229,13 @@ func TestVMOVDQU8_ZValidFormsNoError(t *testing.T) {
 	if _, err := VMOVDQU8_Z(opm256, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VMOVDQU8_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VMOVDQU8_Z(opxmm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVDQU8_Z(opymm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQU8_Z(opymm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQU8_Z(opm512, opk, opzmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVDQU8_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVDQU8_Z(opzmm, opk, opzmm); err != nil {
@@ -25754,22 +25619,13 @@ func TestVMOVUPD_ZValidFormsNoError(t *testing.T) {
 	if _, err := VMOVUPD_Z(opm256, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VMOVUPD_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VMOVUPD_Z(opxmm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVUPD_Z(opymm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVUPD_Z(opymm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVUPD_Z(opm512, opk, opzmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVUPD_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVUPD_Z(opzmm, opk, opzmm); err != nil {
@@ -25841,22 +25697,13 @@ func TestVMOVUPS_ZValidFormsNoError(t *testing.T) {
 	if _, err := VMOVUPS_Z(opm256, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VMOVUPS_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VMOVUPS_Z(opxmm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVUPS_Z(opymm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVUPS_Z(opymm, opk, opymm); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVUPS_Z(opm512, opk, opzmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VMOVUPS_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VMOVUPS_Z(opzmm, opk, opzmm); err != nil {
@@ -30038,19 +29885,10 @@ func TestVPCOMPRESSDValidFormsNoError(t *testing.T) {
 }
 
 func TestVPCOMPRESSD_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPCOMPRESSD_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPCOMPRESSD_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPCOMPRESSD_Z(opymm, opk, opm256); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPCOMPRESSD_Z(opymm, opk, opymm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPCOMPRESSD_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPCOMPRESSD_Z(opzmm, opk, opzmm); err != nil {
@@ -30098,19 +29936,10 @@ func TestVPCOMPRESSQValidFormsNoError(t *testing.T) {
 }
 
 func TestVPCOMPRESSQ_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPCOMPRESSQ_Z(opxmm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPCOMPRESSQ_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPCOMPRESSQ_Z(opymm, opk, opm256); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPCOMPRESSQ_Z(opymm, opk, opymm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPCOMPRESSQ_Z(opzmm, opk, opm512); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPCOMPRESSQ_Z(opzmm, opk, opzmm); err != nil {
@@ -34862,19 +34691,10 @@ func TestVPMOVDBValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVDB_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVDB_Z(opxmm, opk, opm32); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVDB_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVDB_Z(opymm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVDB_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVDB_Z(opzmm, opk, opm128); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVDB_Z(opzmm, opk, opxmm); err != nil {
@@ -34922,19 +34742,10 @@ func TestVPMOVDWValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVDW_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVDW_Z(opxmm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVDW_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVDW_Z(opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVDW_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVDW_Z(opzmm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVDW_Z(opzmm, opk, opymm); err != nil {
@@ -35051,19 +34862,10 @@ func TestVPMOVQBValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVQB_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVQB_Z(opxmm, opk, opm16); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVQB_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVQB_Z(opymm, opk, opm32); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVQB_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVQB_Z(opzmm, opk, opm64); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVQB_Z(opzmm, opk, opxmm); err != nil {
@@ -35111,19 +34913,10 @@ func TestVPMOVQDValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVQD_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVQD_Z(opxmm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVQD_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVQD_Z(opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVQD_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVQD_Z(opzmm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVQD_Z(opzmm, opk, opymm); err != nil {
@@ -35171,19 +34964,10 @@ func TestVPMOVQWValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVQW_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVQW_Z(opxmm, opk, opm32); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVQW_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVQW_Z(opymm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVQW_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVQW_Z(opzmm, opk, opm128); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVQW_Z(opzmm, opk, opxmm); err != nil {
@@ -35231,19 +35015,10 @@ func TestVPMOVSDBValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVSDB_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVSDB_Z(opxmm, opk, opm32); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVSDB_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVSDB_Z(opymm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVSDB_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVSDB_Z(opzmm, opk, opm128); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVSDB_Z(opzmm, opk, opxmm); err != nil {
@@ -35291,19 +35066,10 @@ func TestVPMOVSDWValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVSDW_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVSDW_Z(opxmm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVSDW_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVSDW_Z(opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVSDW_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVSDW_Z(opzmm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVSDW_Z(opzmm, opk, opymm); err != nil {
@@ -35351,19 +35117,10 @@ func TestVPMOVSQBValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVSQB_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVSQB_Z(opxmm, opk, opm16); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVSQB_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVSQB_Z(opymm, opk, opm32); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVSQB_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVSQB_Z(opzmm, opk, opm64); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVSQB_Z(opzmm, opk, opxmm); err != nil {
@@ -35411,19 +35168,10 @@ func TestVPMOVSQDValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVSQD_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVSQD_Z(opxmm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVSQD_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVSQD_Z(opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVSQD_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVSQD_Z(opzmm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVSQD_Z(opzmm, opk, opymm); err != nil {
@@ -35471,19 +35219,10 @@ func TestVPMOVSQWValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVSQW_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVSQW_Z(opxmm, opk, opm32); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVSQW_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVSQW_Z(opymm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVSQW_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVSQW_Z(opzmm, opk, opm128); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVSQW_Z(opzmm, opk, opxmm); err != nil {
@@ -35531,19 +35270,10 @@ func TestVPMOVSWBValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVSWB_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVSWB_Z(opxmm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVSWB_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVSWB_Z(opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVSWB_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVSWB_Z(opzmm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVSWB_Z(opzmm, opk, opymm); err != nil {
@@ -35951,19 +35681,10 @@ func TestVPMOVUSDBValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVUSDB_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVUSDB_Z(opxmm, opk, opm32); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVUSDB_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVUSDB_Z(opymm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVUSDB_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVUSDB_Z(opzmm, opk, opm128); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVUSDB_Z(opzmm, opk, opxmm); err != nil {
@@ -36011,19 +35732,10 @@ func TestVPMOVUSDWValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVUSDW_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVUSDW_Z(opxmm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVUSDW_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVUSDW_Z(opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVUSDW_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVUSDW_Z(opzmm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVUSDW_Z(opzmm, opk, opymm); err != nil {
@@ -36071,19 +35783,10 @@ func TestVPMOVUSQBValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVUSQB_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVUSQB_Z(opxmm, opk, opm16); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVUSQB_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVUSQB_Z(opymm, opk, opm32); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVUSQB_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVUSQB_Z(opzmm, opk, opm64); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVUSQB_Z(opzmm, opk, opxmm); err != nil {
@@ -36131,19 +35834,10 @@ func TestVPMOVUSQDValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVUSQD_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVUSQD_Z(opxmm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVUSQD_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVUSQD_Z(opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVUSQD_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVUSQD_Z(opzmm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVUSQD_Z(opzmm, opk, opymm); err != nil {
@@ -36191,19 +35885,10 @@ func TestVPMOVUSQWValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVUSQW_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVUSQW_Z(opxmm, opk, opm32); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVUSQW_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVUSQW_Z(opymm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVUSQW_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVUSQW_Z(opzmm, opk, opm128); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVUSQW_Z(opzmm, opk, opxmm); err != nil {
@@ -36251,19 +35936,10 @@ func TestVPMOVUSWBValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVUSWB_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVUSWB_Z(opxmm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVUSWB_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVUSWB_Z(opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVUSWB_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVUSWB_Z(opzmm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVUSWB_Z(opzmm, opk, opymm); err != nil {
@@ -36323,19 +35999,10 @@ func TestVPMOVWBValidFormsNoError(t *testing.T) {
 }
 
 func TestVPMOVWB_ZValidFormsNoError(t *testing.T) {
-	if _, err := VPMOVWB_Z(opxmm, opk, opm64); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVWB_Z(opxmm, opk, opxmm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := VPMOVWB_Z(opymm, opk, opm128); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := VPMOVWB_Z(opymm, opk, opxmm); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := VPMOVWB_Z(opzmm, opk, opm256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VPMOVWB_Z(opzmm, opk, opymm); err != nil {

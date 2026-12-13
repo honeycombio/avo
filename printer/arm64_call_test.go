@@ -181,7 +181,8 @@ func TestARM64CallTwins(t *testing.T) {
 		{"SkippedBMI2", "h_amd64", "h_bmi2", false, "CALL ·h_arm64(SB)"},
 		{"SkippedBMI2NoSuffix", "h", "h_bmi2", false, "CALL ·h(SB)"},
 		{"EmittedNoSuffix", "h", "h", false, "CALL ·h(SB)"},
-		{"SkippedGeneric", "h", "h", true, "CALL ·h_arm64(SB)"},
+		{"SkippedGeneric", "h_amd64", "h_amd64", true, "CALL ·h_arm64(SB)"},
+		{"SkippedGenericNoSuffix", "h", "h", true, "CALL ·h(SB)"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ctx := build.NewContext()
