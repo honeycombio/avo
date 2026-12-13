@@ -2,7 +2,7 @@
 
 Releases up to v0.6.0 are those of [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo/releases).
 
-## v0.7.0 (unreleased)
+## v0.7.0 (2026-12-13)
 
 The first release of this fork. It adds arm64 output, and fixes three bugs that could make generated amd64 code silently wrong.
 
@@ -10,7 +10,7 @@ The first release of this fork. It adds arm64 output, and fixes three bugs that 
 
 * The module path is now `github.com/honeycombio/avo`. Change the imports of your generators and their `go.mod`; a `replace` directive does not work.
 * Go 1.25 or later is required, up from 1.18.
-* **Regenerate, and review the diff.** Output can change because of the fixes below. The most likely change is a new `MOVL` from a register to itself, which clears the upper half of the register and was wrongly removed before. A few may be unnecessary, where avo cannot tell.
+* **Regenerate, and review the diff.** Output can change because of the changes and fixes below. The most likely change is a new `MOVL` from a register to itself, which clears the upper half of the register and was wrongly removed before. A few may be unnecessary, where avo cannot tell.
 
 ### Added
 
