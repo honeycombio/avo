@@ -1,6 +1,7 @@
 package ir_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -57,6 +58,21 @@ func TestNewNative(t *testing.T) {
 		{"SourceWrittenEarlier", "arm64", "MOVD (%0), %1; ADD %1, %0, %1", ops{reg.RAX}, ops{reg.RBX}, ""},
 		{"LoadList", "arm64", "VLD1.P 32(%0), [%2.B16, %3.B16]", ops{reg.RAX}, ops{reg.RAX, reg.X1, reg.X2}, ""},
 		{"StoreExclusive", "arm64", "STLXR %0, (%1), %2", ops{reg.RAX, reg.RBX}, ops{reg.RCX}, ""},
+		{"DestinationNotWritten", "arm64", "ADD $1, %0, %0", ops{reg.RAX}, nil, "writes %0, so it must be"},
+		{"PairNotWritten", "arm64", "LDP (%0), (%1, %2)", ops{reg.RAX, reg.RCX}, ops{reg.RBX}, "writes %1, so it must be"},
+		{"ListNotWritten", "arm64", "VLD1 (%0), [%1.B16]", ops{reg.RAX, reg.X1}, nil, "writes %1, so it must be"},
+		{"LaneNotWritten", "arm64", "VMOV %0, %1.D[1]", ops{reg.RAX, reg.X1}, nil, "writes %1, so it must be"},
+		{"LaterDestinationNotWritten", "arm64", "CMP $1, %0; CSINC EQ, %0, %0, %0", ops{reg.RAX}, nil, "writes %0, so it must be"},
+		{"Compare", "arm64", "CMP %0, %1", ops{reg.RAX, reg.RBX}, nil, ""},
+		{"CompareFloat", "arm64", "FCMPD %F0, %F1", ops{reg.X0, reg.X1}, nil, ""},
+		{"ZeroCacheLine", "arm64", "DC ZVA, %0", ops{reg.RAX}, nil, ""},
+		{"CompareAndSwap", "arm64", "CASALD %0, (%1), %2", ops{reg.RAX, reg.RBX, reg.RCX}, ops{reg.RAX}, ""},
+		{"CompareAndSwapNotWritten", "arm64", "CASALD %0, (%1), %2", ops{reg.RAX, reg.RBX, reg.RCX}, nil, "writes %0, so it must be"},
+		{"StoreIndexedAMD64", "amd64", "MOVQ %0, 8(%1)(%2*8)", ops{reg.RAX, reg.RBX, reg.RCX}, nil, ""},
+		{"GatherMaskNotWrittenAMD64", "amd64", "VPGATHERDD %0, (%1)(%2*4), %3", ops{reg.X0, reg.RAX, reg.X1}, ops{reg.X2}, "writes %0, so it must be"},
+		{"Align", "arm64", "PCALIGN $32", nil, nil, "avo's PCALIGN"},
+		{"AlignAMD64", "amd64", "PCALIGN $32", nil, nil, "avo's PCALIGN"},
+		{"AlignLaterAMD64", "amd64", "PAUSE; PCALIGNMAX $32, $8", nil, nil, "avo's PCALIGN"},
 		{"Zero", "arm64", "EOR %0, %0, %0", nil, ops{reg.RAX}, ""},
 		{"ZeroVector", "arm64", "VEOR %0.B16, %0.B16, %0.B16", nil, ops{reg.X0}, ""},
 		{"ZeroAMD64", "amd64", "VPXOR %0, %0, %0", nil, ops{reg.X0}, ""},
@@ -137,6 +153,113 @@ func TestNativeSources(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestNativeResults checks, for every form of every amd64 instruction, that the
+// registers it writes have to be among the writes, and no others.
+func TestNativeResults(t *testing.T) {
+	gps := []operand.Op{reg.RAX, reg.RBX, reg.RCX, reg.RDX, reg.RSI, reg.RDI}
+	checked := 0
+	for _, i := range inst.Instructions {
+		for _, f := range i.Forms {
+			text, writes := nativeForm(i.Opcode, f, gps)
+			reads := gps[:len(f.Operands)]
+			_, err := ir.NewNative("amd64", text, reads, writes)
+			if err != nil {
+				if s := err.Error(); !strings.Contains(s, "control flow") && !strings.Contains(s, "stack pointer") && !strings.Contains(s, "avo's PCALIGN") {
+					t.Error(err)
+				}
+				continue
+			}
+			for k := range writes {
+				checked++
+				if _, err := ir.NewNative("amd64", text, reads, slices.Delete(slices.Clone(writes), k, k+1)); err == nil {
+					t.Errorf("%s: accepted without write %d of %d", text, k, len(writes))
+				}
+			}
+		}
+	}
+	if checked == 0 {
+		t.Error("checked nothing")
+	}
+}
+
+// nativeForm returns native text for a form of an instruction, with ops for its
+// operands, and those of them that are registers it writes.
+func nativeForm(opcode string, f inst.Form, ops []operand.Op) (text string, writes []operand.Op) {
+	var args []string
+	for k, op := range f.Operands {
+		switch {
+		case strings.HasPrefix(op.Type, "imm"), strings.HasPrefix(op.Type, "rel"), op.Type == "1", op.Type == "3":
+			args = append(args, "$1")
+		case strings.HasPrefix(op.Type, "m"), strings.HasPrefix(op.Type, "vm"):
+			args = append(args, fmt.Sprintf("8(%%%d)", k))
+		default:
+			args = append(args, fmt.Sprintf("%%%d", k))
+			// The database says that AVX-512 gathers and scatters only read
+			// their mask, but they clear it.
+			mask := strings.HasPrefix(op.Type, "k") && (strings.Contains(opcode, "GATHER") || strings.Contains(opcode, "SCATTER"))
+			if mask || op.Action.ContainsAny(inst.W) {
+				writes = append(writes, ops[k])
+			}
+		}
+	}
+	return opcode + " " + strings.Join(args, ", "), writes
+}
+
+// TestNativeConsecutive checks that register lists which the assembler would
+// refuse are errors.
+func TestNativeConsecutive(t *testing.T) {
+	type ops = []operand.Op
+	cases := []struct {
+		name  string
+		text  string
+		reads ops
+		ok    bool
+	}{
+		{"List", "VST1 [%0.B16, %1.B16], (%2)", ops{reg.X1, reg.X2, reg.RAX}, true},
+		{"Single", "VST1 [%0.B16], (%1)", ops{reg.X1, reg.RAX}, true},
+		{"Wraps", "VST1 [%0.B16, %1.B16], (%2)", ops{reg.X31, reg.X0, reg.RAX}, true},
+		{"Reversed", "VST1 [%0.B16, %1.B16], (%2)", ops{reg.X2, reg.X1, reg.RAX}, false},
+		{"Gap", "VST1 [%0.B16, %1.B16, %2.B16], (%3)", ops{reg.X1, reg.X2, reg.X4, reg.RAX}, false},
+		{"Pair", "STP (%0, %1), (%2)", ops{reg.R9, reg.R12, reg.RAX}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			i, err := ir.NewNative("arm64", c.text, c.reads, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := i.Native.Format("arm64", i.Operands, arm64TestName); (err == nil) != c.ok {
+				t.Errorf("Format error %v; want one: %v", err, !c.ok)
+			}
+		})
+	}
+	for _, c := range []struct {
+		first, second reg.Register
+		ok            bool
+	}{
+		{reg.R8, reg.R9, true},
+		{reg.R8, reg.R10, false},
+		{reg.R9, reg.R10, false},
+	} {
+		i, err := ir.NewNative("arm64", "CASPD (%0, %1), (%2), (%0, %1)", ops{c.first, c.second, reg.RAX}, ops{c.first, c.second})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := i.Native.Format("arm64", i.Operands, arm64TestName); (err == nil) != c.ok {
+			t.Errorf("CASPD of %s and %s: error %v; want one: %v", c.first.Asm(), c.second.Asm(), err, !c.ok)
+		}
+	}
+}
+
+// arm64TestName names registers by their x86 numbers.
+func arm64TestName(r reg.Register, _ byte) string {
+	prefix := "R"
+	if r.Kind() == reg.KindVector {
+		prefix = "V"
+	}
+	return fmt.Sprint(prefix, reg.ToPhysical(r).PhysicalIndex())
 }
 
 func TestNativeFormat(t *testing.T) {

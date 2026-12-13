@@ -55,9 +55,30 @@ var (
 	}
 	nativeTernary = regexp.MustCompile(`^VPTERNLOG[DQ] \$(0|0x00|255|0x[fF][fF]), *(%[0-9]+), *(%[0-9]+), *(%[0-9]+)$`)
 
+	// Instructions that only read their last operand if it is a register. IMUL
+	// is one if it has no other operand.
+	nativeReadOnly = map[string]*regexp.Regexp{
+		"amd64": regexp.MustCompile(`^(BT[WLQ]|CMP[BWLQ]|TEST[BWLQ]|V?U?COMIS[SD]|I?DIV[BWLQ]|MUL[BWLQ]|K(OR)?TEST[BWDQ]|V?PTEST|VTESTP[SD]|V?MASKMOVDQU|MASKMOVOU|V?PCMP[EI]STR[IM]|PTWRITE[LQ]|WR[FG]SBASE[LQ]|UMWAIT|TPAUSE|UMONITOR)$`),
+		"arm64": regexp.MustCompile(`^((CMP|CMN|TST)W?|FCMPE?[SD]|DC|IC|AT|TLBI|SYS|MSR)$`),
+	}
+
+	// Instructions that write operands other than the last.
+	nativeExchange = regexp.MustCompile(`^(XCHG|XADD)[BWLQ]$`)
+	nativeCompare  = regexp.MustCompile(`^CMP[PS][SD]$`) // the last is the predicate
+	nativeGather   = regexp.MustCompile(`^VP?GATHER[DQ](PS|PD|D|Q)$`)
+	nativeScatter  = regexp.MustCompile(`^VP?SCATTER[DQ](PS|PD|D|Q)$`)
+	nativeSwap     = regexp.MustCompile(`^CASP?(A|L|AL)?[BHWD]$`)
+
+	// Lists of arm64 vector registers and the pairs of CASP, which must be
+	// consecutive, once their registers are filled in.
+	registerList = regexp.MustCompile(`\[(V[0-9]+[^\[\]]*,[^\[\]]*)\]`)
+	registerPair = regexp.MustCompile(`\((R[0-9]+, *R[0-9]+)\)`)
+	listedNumber = regexp.MustCompile(`\b[VR]([0-9]+)`)
+
 	// Instructions that move the stack pointer, and assembler directives.
 	nativeStack     = regexp.MustCompile(`^((PUSH|POP)[AF]?[WLQ]?|ADJSP|ENTER|LEAVE[WLQ]?)$`)
 	nativeDirective = regexp.MustCompile(`^(TEXT|DATA|GLOBL|FUNCDATA|PCDATA)$`)
+	nativeAlign     = regexp.MustCompile(`^PCALIGN(MAX)?$`)
 )
 
 // NewNative builds an instruction written as text for arch, which reads and
@@ -92,12 +113,11 @@ func (n *Native) check(reads, writes []operand.Op) error {
 	if err := n.checkWriteback(operandRegisters(ops), operandRegisters(writes)); err != nil {
 		return err
 	}
-	return n.checkReads(operandRegisters(reads), operandRegisters(writes))
+	if err := n.checkReads(operandRegisters(reads), operandRegisters(writes)); err != nil {
+		return err
+	}
+	return n.checkWrites(operandRegisters(ops), operandRegisters(writes))
 }
-
-// Multiple reports whether the text is more than one instruction, so that some
-// operands may be written before others are read.
-func (n *Native) Multiple() bool { return len(n.statements()) > 1 }
 
 // operandRegisters returns the operands that are registers.
 func operandRegisters(ops []operand.Op) []reg.Register {
@@ -159,6 +179,11 @@ func (n *Native) checkStatements() error {
 		}
 		if n.Arch == "arm64" && nativePointerAuth.MatchString(op) {
 			return fmt.Errorf("%s would change a register that it does not name", op)
+		}
+		if nativeAlign.MatchString(op) {
+			// The amd64 assembler mishandles a jump to one. A pass checks for
+			// that, but knows only avo's.
+			return fmt.Errorf("%s must be added with avo's PCALIGN, before any label", op)
 		}
 		if nativeDirective.MatchString(op) {
 			return fmt.Errorf("%s is a directive, not an instruction", op)
@@ -252,12 +277,72 @@ func (n *Native) checkReads(reads, writes []reg.Register) error {
 	return nil
 }
 
+// checkWrites checks that the registers an instruction writes are among the
+// writes. Otherwise the register allocator would take them to keep their values.
+// It may take one that is only read for written, if the instruction is not known
+// here. Listing that among the writes too does no harm.
+func (n *Native) checkWrites(ops, writes []reg.Register) error {
+	set := map[reg.ID]bool{}
+	for _, r := range writes {
+		set[r.ID()] = true
+	}
+	for _, s := range n.statements() {
+		for _, dst := range n.results(s) {
+			dst = address.ReplaceAllString(dst, "") // memory
+			for _, m := range placeholder.FindAllStringSubmatch(dst, -1) {
+				if !set[ops[index(m[2])].ID()] {
+					return fmt.Errorf("%q writes %s, so it must be in the writes; if it is only read, list it in both", s, m[0])
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// results returns the operands that an instruction writes: the last, for most.
+func (n *Native) results(s string) []string {
+	op, list, last := splitOperands(s)
+	op, _, _ = strings.Cut(op, ".")
+	if n.Arch == "arm64" {
+		switch {
+		case nativeSwap.MatchString(op) && len(list) > 0:
+			return list[:1]
+		case nativeReadOnly[n.Arch].MatchString(op):
+			return nil
+		}
+		return []string{last}
+	}
+	switch {
+	case nativeReadOnly[n.Arch].MatchString(op), strings.HasPrefix(op, "IMUL") && len(list) == 0:
+		return nil
+	case nativeExchange.MatchString(op), nativeGather.MatchString(op):
+		return append(list, last) // a gather clears its mask
+	case len(list) == 2 && strings.HasPrefix(op, "MULX"):
+		return []string{list[1], last}
+	case len(list) == 2 && (nativeCompare.MatchString(op) || nativeScatter.MatchString(op)):
+		return list[1:]
+	}
+	return []string{last}
+}
+
 // sources returns the operands that an instruction reads for certain: all but
 // the last. It returns none if the result is a constant whatever they hold, as
 // for "VEOR %0.B16, %0.B16, %0.B16".
 func (n *Native) sources(s string) string {
+	op, list, last := splitOperands(s)
+	if strings.HasPrefix(op, "MULX") && len(list) == 2 {
+		list = list[:1] // the only instruction with two separate results
+	}
+	if n.constant(s, op, list, last) {
+		return ""
+	}
+	return strings.Join(list, ", ")
+}
+
+// splitOperands splits an instruction into its opcode, its operands but the
+// last, and the last.
+func splitOperands(s string) (op string, list []string, last string) {
 	op, operands, _ := strings.Cut(s, " ")
-	var list []string
 	depth, start := 0, 0
 	for i, c := range operands {
 		switch c {
@@ -272,14 +357,7 @@ func (n *Native) sources(s string) string {
 			}
 		}
 	}
-	last := strings.TrimSpace(operands[start:])
-	if strings.HasPrefix(op, "MULX") && len(list) == 2 {
-		list = list[:1] // the only instruction with two separate results
-	}
-	if n.constant(s, op, list, last) {
-		return ""
-	}
-	return strings.Join(list, ", ")
+	return op, list, strings.TrimSpace(operands[start:])
 }
 
 // constant reports whether the result of instruction s does not depend on the
@@ -335,8 +413,39 @@ func (n *Native) Format(arch string, ops []operand.Op, name func(r reg.Register,
 			}
 			return name(rs[index(m[2])], view)
 		})
+		if arch == "arm64" {
+			if err := checkConsecutive(s); err != nil {
+				return nil, fmt.Errorf("arm64 instruction %q: %w", n.Text, err)
+			}
+		}
 		op, operands, _ := strings.Cut(s, " ")
 		lines = append(lines, [2]string{op, strings.TrimSpace(operands)})
 	}
 	return lines, nil
+}
+
+// checkConsecutive checks that the registers of each vector register list of
+// arm64 instruction s, and of each pair of a CASP, are consecutive. The register
+// allocator does not know that they must be.
+func checkConsecutive(s string) error {
+	lists := registerList.FindAllStringSubmatch(s, -1)
+	if strings.HasPrefix(s, "CASP") {
+		for _, m := range registerPair.FindAllStringSubmatch(s, -1) {
+			if index(listedNumber.FindStringSubmatch(m[1])[1])%2 != 0 {
+				return fmt.Errorf("the first register of (%s) must be even; use physical registers", m[1])
+			}
+			lists = append(lists, m)
+		}
+	}
+	for _, l := range lists {
+		prev := -1
+		for _, m := range listedNumber.FindAllStringSubmatch(l[1], -1) {
+			k := index(m[1])
+			if prev >= 0 && k != (prev+1)%32 {
+				return fmt.Errorf("the registers of %s must be consecutive; use physical registers", l[0])
+			}
+			prev = k
+		}
+	}
+	return nil
 }
