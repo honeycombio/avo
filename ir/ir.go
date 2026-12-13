@@ -199,6 +199,7 @@ type Function struct {
 	Doc        []string
 	Signature  *gotypes.Signature
 	LocalSize  int
+	IsInternal bool
 
 	// NoLocalPointers declares that the locals hold no pointers that the runtime
 	// has to know about. It requires funcdata.h.
@@ -221,8 +222,18 @@ func (f *Function) section() {}
 // NewFunction builds an empty function of the given name.
 func NewFunction(name string) *Function {
 	return &Function{
-		Name:      name,
-		Signature: gotypes.NewSignatureVoid(),
+		Name:       name,
+		IsInternal: false,
+		Signature:  gotypes.NewSignatureVoid(),
+	}
+}
+
+// NewInternalFunction builds an empty internal function (not linked to any package) of the given name.
+func NewInternalFunction(name string) *Function {
+	return &Function{
+		Name:       name,
+		IsInternal: true,
+		Signature:  gotypes.NewSignatureVoid(),
 	}
 }
 
