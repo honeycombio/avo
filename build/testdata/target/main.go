@@ -11,6 +11,7 @@ import (
 
 var (
 	differ = flag.Bool("differ", false, "generate another function for arm64")
+	stub   = flag.Bool("stub", false, "implement a function declared for each architecture only")
 	fail   = flag.String("fail", "", "architecture to fail for")
 )
 
@@ -30,6 +31,12 @@ func main() {
 	}
 	Store(y, ReturnIndex(0))
 	RET()
+
+	if *stub {
+		Package("./testdata/arch")
+		Implement(map[string]string{"amd64": "Add", "arm64": "Sub"}[arch])
+		RET()
+	}
 
 	if *differ && arch == "arm64" {
 		TEXT("G", 0, "func()")

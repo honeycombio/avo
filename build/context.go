@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"go/types"
+	"os"
 
 	"golang.org/x/tools/go/packages"
 
@@ -20,6 +21,7 @@ import (
 
 // Context maintains state for incrementally building an avo File.
 type Context struct {
+	goarch   string // architecture whose declarations Package loads
 	pkg      *packages.Package
 	file     *ir.File
 	function *ir.Function
@@ -31,6 +33,7 @@ type Context struct {
 // NewContext initializes an empty build Context.
 func NewContext() *Context {
 	return &Context{
+		goarch:     "amd64",
 		file:       ir.NewFile(),
 		Collection: *reg.NewCollection(),
 	}
@@ -40,6 +43,8 @@ func NewContext() *Context {
 func (c *Context) Package(path string) {
 	cfg := &packages.Config{
 		Mode: packages.NeedTypes | packages.NeedDeps | packages.NeedImports,
+		// Select stubs for the assembly target even when the generator runs on another architecture.
+		Env: append(os.Environ(), "GOARCH="+c.goarch),
 	}
 	pkgs, err := packages.Load(cfg, path)
 	if err != nil {
