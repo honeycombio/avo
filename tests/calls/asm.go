@@ -26,6 +26,7 @@ func main() {
 
 	TEXT("CallGoPointer", 0, "func(p *uint64, how int)")
 	Doc("CallGoPointer calls goIncrement(p, how), and then adds 100 to *p.")
+	Pragma("noescape") // so that p can point to the stack
 	NoLocalPointers()
 	args = AllocLocal(16)
 	MOVQ(Load(Param("p"), GP64()), args.Offset(0))

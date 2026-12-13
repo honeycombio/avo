@@ -6,6 +6,8 @@ package calls
 func CallGo(x uint64, how int) uint64
 
 // CallGoPointer calls goIncrement(p, how), and then adds 100 to *p.
+//
+//go:noescape
 func CallGoPointer(p *uint64, how int)
 
 // CallGoNoLocals calls goCollect. avo adds a local to save the base pointer.

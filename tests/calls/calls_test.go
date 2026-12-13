@@ -66,6 +66,8 @@ func TestCallGo(t *testing.T) {
 			if got := CallGo(5, how); got != 11 {
 				t.Errorf("CallGo(5, %d) = %d; expect 11", how, got)
 			}
+		})
+		onNewStack(func() {
 			var onStack uint64
 			CallGoPointer(&onStack, how)
 			if onStack != 101 {

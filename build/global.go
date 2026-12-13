@@ -213,8 +213,8 @@ func AllocLocal(size int) operand.Mem { return ctx.AllocLocal(size) }
 //
 // A function that has such memory and uses CALL needs it. Otherwise the program
 // crashes with "missing stackmap" if the stack grows or the garbage collector
-// runs during the call. Only if all that is called is assembly marked NOSPLIT,
-// that cannot happen.
+// runs during the call. That can happen even if what is called is assembly
+// marked NOSPLIT: it may call something else, or panic because of a nil pointer.
 //
 // It is a promise that only the author can make. During the call, the garbage
 // collector does not see a pointer in that memory, so something else has to keep
@@ -222,6 +222,9 @@ func AllocLocal(size int) operand.Mem { return ctx.AllocLocal(size) }
 // moves, a pointer into it is not updated. So load pointers from the arguments
 // again after the call. The arguments of a Go function that is called are no
 // problem: the runtime knows from its declaration which are pointers.
+//
+// Store results that are pointers after the last CALL. The garbage collector
+// does not see those either until the function returns.
 func NoLocalPointers() { ctx.NoLocalPointers() }
 
 // Label adds a label to the active function.
