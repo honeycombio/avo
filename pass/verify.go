@@ -37,6 +37,34 @@ func VerifyNoLabelOnPCALIGN(fn *ir.Function) error {
 	return nil
 }
 
+// VerifyCalls rejects a virtual register that holds a value across a CALL. The
+// callee may overwrite the register: ABI0 preserves none but the stack and base
+// pointers. A callee with a convention of its own does not help, since the author
+// cannot know which register avo allocates. So the value has to be kept in memory.
+//
+// Physical registers are up to the author, who may know that the callee preserves
+// them, or returns a result in them.
+//
+// It requires liveness.
+func VerifyCalls(fn *ir.Function) error {
+	for _, i := range fn.Instructions() {
+		if i.Opcode != "CALL" {
+			continue
+		}
+		n := 0
+		for id := range i.LiveOut {
+			// What nothing has written before the call cannot be lost.
+			if id.IsVirtual() && i.Defined.Has(id) {
+				n++
+			}
+		}
+		if n > 0 {
+			return fmt.Errorf("function %s: CALL %s: %d virtual register(s) hold values needed after the call, which may overwrite them; save them to memory from AllocLocal before it and load them after", fn.Name, i.Operands[0].Asm(), n)
+		}
+	}
+	return nil
+}
+
 // VerifyMemOperands checks the instruction's memory operands.
 func VerifyMemOperands(i *ir.Instruction) error {
 	for _, op := range i.Operands {
