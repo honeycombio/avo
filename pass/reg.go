@@ -213,15 +213,7 @@ func AllocateRegisters(fn *ir.Function) error {
 
 	// Record register interferences.
 	for _, i := range fn.Instructions() {
-		for _, d := range i.OutputRegisters() {
-			if v, ok := d.(reg.Vec); ok && i.Native != nil {
-				d = v.AsZ() // the text may clear the rest, or not
-			}
-			k := d.Kind()
-			out := i.LiveOut.OfKind(k)
-			out.DiscardRegister(d)
-			as[k].AddInterferenceSet(d, out)
-		}
+		separateOutputs(i, as)
 		separateUndefined(i, as)
 		if i.Native != nil {
 			separateOperands(i, as)
@@ -241,6 +233,20 @@ func AllocateRegisters(fn *ir.Function) error {
 	}
 
 	return nil
+}
+
+// separateOutputs records that the registers that i writes interfere with the
+// others that are live after it.
+func separateOutputs(i *ir.Instruction, as map[reg.Kind]*Allocator) {
+	for _, d := range i.OutputRegisters() {
+		if v, ok := d.(reg.Vec); ok && i.Native != nil {
+			d = v.AsZ() // the text may clear the rest, or not
+		}
+		k := d.Kind()
+		out := i.LiveOut.OfKind(k)
+		out.DiscardRegister(d)
+		as[k].AddInterferenceSet(d, out)
+	}
 }
 
 // separateUndefined records that a virtual register that i reads, but nothing has
