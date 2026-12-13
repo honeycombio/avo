@@ -3,6 +3,7 @@ package pass
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/honeycombio/avo/ir"
 	"github.com/honeycombio/avo/operand"
@@ -79,6 +80,30 @@ func VerifyMemOperands(i *ir.Instruction) error {
 
 		if m.Index != nil && m.Scale == 0 {
 			return errors.New("bad memory operand: index register with scale 0")
+		}
+	}
+	return nil
+}
+
+// VerifyLocalPointers rejects functions with locals that use CALL, but do not
+// declare that the locals hold no pointers. The program would crash if the stack
+// grew or the garbage collector ran during the call.
+//
+// Calls of functions in this file that are NOSPLIT, and call nothing themselves,
+// are fine.
+func VerifyLocalPointers(f *ir.File) error {
+	leaf := map[string]bool{}
+	for _, fn := range f.Functions() {
+		leaf[symbolName(fn.Name)] = fn.Attributes.NOSPLIT() && !slices.ContainsFunc(fn.Instructions(), isCall)
+	}
+	for _, fn := range f.Functions() {
+		if fn.LocalSize == 0 || fn.NoLocalPointers {
+			continue
+		}
+		for _, i := range fn.Instructions() {
+			if isCall(i) && !leaf[callee(i)] {
+				return fmt.Errorf("function %s: CALL %s: the program may crash during the call, because it does not know whether memory from AllocLocal holds pointers; if it holds none, use NoLocalPointers", fn.Name, i.Operands[0].Asm())
+			}
 		}
 	}
 	return nil

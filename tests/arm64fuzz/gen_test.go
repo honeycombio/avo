@@ -80,6 +80,7 @@ func newProgram(name string, seed int64, arch string) *program {
 	p.Function(name)
 	p.SignatureExpr(signature)
 	p.AllocLocal(8 * numSlots)
+	p.NoLocalPointers()
 	p.load()
 	p.steps(4 + r.Intn(30))
 	p.store()
@@ -327,6 +328,7 @@ func (p *program) try(label string, body func()) bool {
 	p.rand = rand.New(rand.NewSource(seed))
 	p.Function("try")
 	p.AllocLocal(8 * numSlots)
+	p.NoLocalPointers()
 	// The program may have labels around it, with which the lowering is stricter.
 	p.Label("start")
 	body()

@@ -1874,6 +1874,7 @@ func main() {
 	// promotion to registers they would not.
 	TEXT("CallMove", NOSPLIT, "func(dst, src *byte, n, reps int, x uint64) uint64")
 	{
+		NoLocalPointers()
 		args := AllocLocal(24) // must come first: the callee reads them from 0(SP)
 		next, left, acc := AllocLocal(8), AllocLocal(8), AllocLocal(8)
 		d, n, t := GP64(), GP64(), GP64()

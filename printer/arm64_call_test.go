@@ -19,6 +19,9 @@ func printCompiledARM64(t *testing.T, ctx *build.Context, cfg printer.Config) (s
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, fn := range f.Functions() {
+		fn.NoLocalPointers = true
+	}
 	if err := pass.Compile.Execute(f); err != nil {
 		return "", err
 	}

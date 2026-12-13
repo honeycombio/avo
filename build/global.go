@@ -215,6 +215,9 @@ func AllocLocal(size int) operand.Mem { return ctx.AllocLocal(size) }
 // crashes with "missing stackmap" if the stack grows or the garbage collector
 // runs during the call. That can happen even if what is called is assembly
 // marked NOSPLIT: it may call something else, or panic because of a nil pointer.
+// So it is an error to leave it out, except if all that is called is NOSPLIT
+// functions of the same program that call nothing. A panic in one of those can
+// still crash the program, so declare it there too if it is true.
 //
 // It is a promise that only the author can make. During the call, the garbage
 // collector does not see a pointer in that memory, so something else has to keep
