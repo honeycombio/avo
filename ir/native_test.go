@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/honeycombio/avo/internal/inst"
 	"github.com/honeycombio/avo/ir"
 	"github.com/honeycombio/avo/operand"
 	"github.com/honeycombio/avo/reg"
@@ -63,6 +64,17 @@ func TestNewNative(t *testing.T) {
 		{"IncrementNotRead", "arm64", "ADD $1, %0, %0", nil, ops{reg.RAX}, "reads %0, so it must be"},
 		{"DoubleNotRead", "arm64", "ADD %0, %0, %0", nil, ops{reg.RAX}, "reads %0, so it must be"},
 		{"OnesAMD64", "amd64", "PCMPEQB %0, %0", nil, ops{reg.X0}, ""},
+		{"OnesTernaryAMD64", "amd64", "VPTERNLOGD $0xff, %0, %0, %0", nil, ops{reg.Z0}, ""},
+		{"TernaryNotReadAMD64", "amd64", "VPTERNLOGD $0x96, %0, %0, %0", nil, ops{reg.Z0}, "reads %0, so it must be"},
+		{"OnesMaskAMD64", "amd64", "KXNORQ %0, %0, %0", nil, ops{reg.K1}, ""},
+		{"CompareToMaskAMD64", "amd64", "VPCMPEQB %0, %0, %1", nil, ops{reg.Z0, reg.K1}, ""},
+		{"GreaterAMD64", "amd64", "PCMPGTB %0, %0", nil, ops{reg.X0}, ""},
+		{"XorSourceNotReadAMD64", "amd64", "XORQ %0, %1", nil, ops{reg.RAX, reg.RBX}, "reads %0, so it must be"},
+		{"HorizontalNotReadAMD64", "amd64", "PHSUBD %0, %0", nil, ops{reg.X0}, "reads %0, so it must be"},
+		{"FloatNotReadAMD64", "amd64", "SUBPD %0, %0", nil, ops{reg.X0}, "reads %0, so it must be"},
+		{"Ones", "arm64", "ORN %0, %0, %0", nil, ops{reg.RAX}, ""},
+		{"MultiplySubtractNotRead", "arm64", "MSUB %0, %0, %0, %0", nil, ops{reg.RAX}, "reads %0, so it must be"},
+		{"ThreeWayXorNotRead", "arm64", "VEOR3 %0.B16, %0.B16, %0.B16, %0.B16", nil, ops{reg.X0}, "reads %0, so it must be"},
 		{"SourceNotReadAMD64", "amd64", "VPADDD %0, %1, %1", ops{reg.X0}, ops{reg.X1}, "reads %1, so it must be"},
 		{"TwoResultsAMD64", "amd64", "MULXQ %0, %2, %3", ops{reg.RBX, reg.RDX}, ops{reg.RAX, reg.RCX}, ""},
 		{"NotZero", "arm64", "VEOR %0.B16, %1.B16, %1.B16", ops{reg.X0}, ops{reg.X1}, "reads %1, so it must be"},
@@ -110,6 +122,20 @@ func TestNewNative(t *testing.T) {
 				t.Fatalf("error %v; want one containing %q", err, c.err)
 			}
 		})
+	}
+}
+
+// TestNativeSources checks the premise of requiring all operands but the last
+// among the reads: that no amd64 instruction only writes one of them, but MULX.
+func TestNativeSources(t *testing.T) {
+	for _, i := range inst.Instructions {
+		for _, f := range i.Forms {
+			for k, op := range f.Operands {
+				if k < len(f.Operands)-1 && op.Action == inst.W && !strings.HasPrefix(i.Opcode, "MULX") {
+					t.Errorf("%s only writes operand %d of %d", i.Opcode, k, len(f.Operands))
+				}
+			}
+		}
 	}
 }
 

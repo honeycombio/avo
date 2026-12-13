@@ -47,8 +47,13 @@ var (
 	// name: the link register, or R17.
 	nativePointerAuth = regexp.MustCompile(`^(PAC|AUT|XPAC)`)
 
-	// Instructions whose result is a constant if all operands are one register.
-	nativeConstant = regexp.MustCompile(`XOR|EOR|SUB|ANDN|BIC|CMPEQ|CMEQ`)
+	// Instructions whose result is a constant if all registers they read are the
+	// same one. Not floating-point subtraction or comparison, because of NaN.
+	nativeConstant = map[string]*regexp.Regexp{
+		"amd64": regexp.MustCompile(`^((XOR|SUB)[BWLQ]|V?P?ANDN(PS|PD|[LQD])?|V?XORP[SD]|V?PXOR[DQ]?|V?PSUBU?S?[BWLDQ]|V?PCMP(EQ|GT)[BWLDQ]|KXN?OR[BWDQ]|KANDN[BWDQ])$`),
+		"arm64": regexp.MustCompile(`^((EOR|EON|SUB|BIC|ORN)W?|V(EOR|SUB|BIC|ORN|CMEQ))$`),
+	}
+	nativeTernary = regexp.MustCompile(`^VPTERNLOG[DQ] \$(0|0x00|255|0x[fF][fF]), *(%[0-9]+), *(%[0-9]+), *(%[0-9]+)$`)
 
 	// Instructions that move the stack pointer, and assembler directives.
 	nativeStack     = regexp.MustCompile(`^((PUSH|POP)[AF]?[WLQ]?|ADJSP|ENTER|LEAVE[WLQ]?)$`)
@@ -234,7 +239,7 @@ func (n *Native) checkReads(reads, writes []reg.Register) error {
 				return fmt.Errorf("%q reads %%%s for its address, so it must be in the reads", s, m[1])
 			}
 		}
-		for _, m := range placeholder.FindAllStringSubmatch(sources(s), -1) {
+		for _, m := range placeholder.FindAllStringSubmatch(n.sources(s), -1) {
 			if !set[ops[index(m[2])].ID()] {
 				return fmt.Errorf("%q reads %s, so it must be in the reads", s, m[0])
 			}
@@ -248,9 +253,9 @@ func (n *Native) checkReads(reads, writes []reg.Register) error {
 }
 
 // sources returns the operands that an instruction reads for certain: all but
-// the last. It returns none if the instruction sets its one register to a
-// constant, whatever that held, as "VEOR %0.B16, %0.B16, %0.B16" does.
-func sources(s string) string {
+// the last. It returns none if the result is a constant whatever they hold, as
+// for "VEOR %0.B16, %0.B16, %0.B16".
+func (n *Native) sources(s string) string {
 	op, operands, _ := strings.Cut(s, " ")
 	var list []string
 	depth, start := 0, 0
@@ -271,11 +276,28 @@ func sources(s string) string {
 	if strings.HasPrefix(op, "MULX") && len(list) == 2 {
 		list = list[:1] // the only instruction with two separate results
 	}
-	differs := func(src string) bool { return src != last }
-	if nativeConstant.MatchString(op) && !slices.ContainsFunc(list, differs) {
+	if n.constant(s, op, list, last) {
 		return ""
 	}
 	return strings.Join(list, ", ")
+}
+
+// constant reports whether the result of instruction s does not depend on the
+// registers it reads, its operands being list and last.
+func (n *Native) constant(s, op string, list []string, last string) bool {
+	if m := nativeTernary.FindStringSubmatch(s); m != nil && n.Arch == "amd64" {
+		return m[2] == m[3] && m[3] == m[4]
+	}
+	if !nativeConstant[n.Arch].MatchString(op) {
+		return false
+	}
+	switch len(list) {
+	case 1: // the last is read too
+		return list[0] == last
+	case 2:
+		return list[0] == list[1]
+	}
+	return false
 }
 
 // index parses the number of an operand. Absurd ones stay out of range.
