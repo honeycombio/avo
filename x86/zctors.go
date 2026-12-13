@@ -8504,14 +8504,11 @@ func VCOMPRESSPD(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VCOMPRESSPD.Z xmm k m128
 //	VCOMPRESSPD.Z xmm k xmm
-//	VCOMPRESSPD.Z ymm k m256
 //	VCOMPRESSPD.Z ymm k ymm
-//	VCOMPRESSPD.Z zmm k m512
 //	VCOMPRESSPD.Z zmm k zmm
-func VCOMPRESSPD_Z(xyz, k, mxyz operand.Op) (*intrep.Instruction, error) {
-	return build(opcVCOMPRESSPD.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mxyz})
+func VCOMPRESSPD_Z(xyz, k, xyz1 operand.Op) (*intrep.Instruction, error) {
+	return build(opcVCOMPRESSPD.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, xyz1})
 }
 
 // VCOMPRESSPS: Store Sparse Packed Single-Precision Floating-Point Values into Dense Memory/Register.
@@ -8538,14 +8535,11 @@ func VCOMPRESSPS(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VCOMPRESSPS.Z xmm k m128
 //	VCOMPRESSPS.Z xmm k xmm
-//	VCOMPRESSPS.Z ymm k m256
 //	VCOMPRESSPS.Z ymm k ymm
-//	VCOMPRESSPS.Z zmm k m512
 //	VCOMPRESSPS.Z zmm k zmm
-func VCOMPRESSPS_Z(xyz, k, mxyz operand.Op) (*intrep.Instruction, error) {
-	return build(opcVCOMPRESSPS.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mxyz})
+func VCOMPRESSPS_Z(xyz, k, xyz1 operand.Op) (*intrep.Instruction, error) {
+	return build(opcVCOMPRESSPS.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, xyz1})
 }
 
 // VCVTDQ2PD: Convert Packed Dword Integers to Packed Double-Precision FP Values.
@@ -9918,14 +9912,11 @@ func VCVTPS2PH_SAE_Z(i, z, k, y operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VCVTPS2PH.Z imm8 xmm k m64
 //	VCVTPS2PH.Z imm8 xmm k xmm
-//	VCVTPS2PH.Z imm8 ymm k m128
 //	VCVTPS2PH.Z imm8 ymm k xmm
-//	VCVTPS2PH.Z imm8 zmm k m256
 //	VCVTPS2PH.Z imm8 zmm k ymm
-func VCVTPS2PH_Z(i, xyz, k, mxy operand.Op) (*intrep.Instruction, error) {
-	return build(opcVCVTPS2PH.Forms(), sffxs{sffxZ}, []operand.Op{i, xyz, k, mxy})
+func VCVTPS2PH_Z(i, xyz, k, xy operand.Op) (*intrep.Instruction, error) {
+	return build(opcVCVTPS2PH.Forms(), sffxs{sffxZ}, []operand.Op{i, xyz, k, xy})
 }
 
 // VCVTPS2QQ: Convert Packed Single Precision Floating-Point Values to Packed Singed Quadword Integer Values.
@@ -13642,12 +13633,10 @@ func VEXTRACTF32X4(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VEXTRACTF32X4.Z imm8 ymm k m128
 //	VEXTRACTF32X4.Z imm8 ymm k xmm
-//	VEXTRACTF32X4.Z imm8 zmm k m128
 //	VEXTRACTF32X4.Z imm8 zmm k xmm
-func VEXTRACTF32X4_Z(i, yz, k, mx operand.Op) (*intrep.Instruction, error) {
-	return build(opcVEXTRACTF32X4.Forms(), sffxs{sffxZ}, []operand.Op{i, yz, k, mx})
+func VEXTRACTF32X4_Z(i, yz, k, x operand.Op) (*intrep.Instruction, error) {
+	return build(opcVEXTRACTF32X4.Forms(), sffxs{sffxZ}, []operand.Op{i, yz, k, x})
 }
 
 // VEXTRACTF32X8: Extract 256 Bits of Packed Single-Precision Floating-Point Values.
@@ -13666,10 +13655,9 @@ func VEXTRACTF32X8(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VEXTRACTF32X8.Z imm8 zmm k m256
 //	VEXTRACTF32X8.Z imm8 zmm k ymm
-func VEXTRACTF32X8_Z(i, z, k, my operand.Op) (*intrep.Instruction, error) {
-	return build(opcVEXTRACTF32X8.Forms(), sffxs{sffxZ}, []operand.Op{i, z, k, my})
+func VEXTRACTF32X8_Z(i, z, k, y operand.Op) (*intrep.Instruction, error) {
+	return build(opcVEXTRACTF32X8.Forms(), sffxs{sffxZ}, []operand.Op{i, z, k, y})
 }
 
 // VEXTRACTF64X2: Extract 128 Bits of Packed Double-Precision Floating-Point Values.
@@ -13692,12 +13680,10 @@ func VEXTRACTF64X2(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VEXTRACTF64X2.Z imm8 ymm k m128
 //	VEXTRACTF64X2.Z imm8 ymm k xmm
-//	VEXTRACTF64X2.Z imm8 zmm k m128
 //	VEXTRACTF64X2.Z imm8 zmm k xmm
-func VEXTRACTF64X2_Z(i, yz, k, mx operand.Op) (*intrep.Instruction, error) {
-	return build(opcVEXTRACTF64X2.Forms(), sffxs{sffxZ}, []operand.Op{i, yz, k, mx})
+func VEXTRACTF64X2_Z(i, yz, k, x operand.Op) (*intrep.Instruction, error) {
+	return build(opcVEXTRACTF64X2.Forms(), sffxs{sffxZ}, []operand.Op{i, yz, k, x})
 }
 
 // VEXTRACTF64X4: Extract 256 Bits of Packed Double-Precision Floating-Point Values.
@@ -13716,10 +13702,9 @@ func VEXTRACTF64X4(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VEXTRACTF64X4.Z imm8 zmm k m256
 //	VEXTRACTF64X4.Z imm8 zmm k ymm
-func VEXTRACTF64X4_Z(i, z, k, my operand.Op) (*intrep.Instruction, error) {
-	return build(opcVEXTRACTF64X4.Forms(), sffxs{sffxZ}, []operand.Op{i, z, k, my})
+func VEXTRACTF64X4_Z(i, z, k, y operand.Op) (*intrep.Instruction, error) {
+	return build(opcVEXTRACTF64X4.Forms(), sffxs{sffxZ}, []operand.Op{i, z, k, y})
 }
 
 // VEXTRACTI128: Extract Packed Integer Values.
@@ -13752,12 +13737,10 @@ func VEXTRACTI32X4(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VEXTRACTI32X4.Z imm8 ymm k m128
 //	VEXTRACTI32X4.Z imm8 ymm k xmm
-//	VEXTRACTI32X4.Z imm8 zmm k m128
 //	VEXTRACTI32X4.Z imm8 zmm k xmm
-func VEXTRACTI32X4_Z(i, yz, k, mx operand.Op) (*intrep.Instruction, error) {
-	return build(opcVEXTRACTI32X4.Forms(), sffxs{sffxZ}, []operand.Op{i, yz, k, mx})
+func VEXTRACTI32X4_Z(i, yz, k, x operand.Op) (*intrep.Instruction, error) {
+	return build(opcVEXTRACTI32X4.Forms(), sffxs{sffxZ}, []operand.Op{i, yz, k, x})
 }
 
 // VEXTRACTI32X8: Extract 256 Bits of Packed Doubleword Integer Values.
@@ -13776,10 +13759,9 @@ func VEXTRACTI32X8(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VEXTRACTI32X8.Z imm8 zmm k m256
 //	VEXTRACTI32X8.Z imm8 zmm k ymm
-func VEXTRACTI32X8_Z(i, z, k, my operand.Op) (*intrep.Instruction, error) {
-	return build(opcVEXTRACTI32X8.Forms(), sffxs{sffxZ}, []operand.Op{i, z, k, my})
+func VEXTRACTI32X8_Z(i, z, k, y operand.Op) (*intrep.Instruction, error) {
+	return build(opcVEXTRACTI32X8.Forms(), sffxs{sffxZ}, []operand.Op{i, z, k, y})
 }
 
 // VEXTRACTI64X2: Extract 128 Bits of Packed Quadword Integer Values.
@@ -13802,12 +13784,10 @@ func VEXTRACTI64X2(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VEXTRACTI64X2.Z imm8 ymm k m128
 //	VEXTRACTI64X2.Z imm8 ymm k xmm
-//	VEXTRACTI64X2.Z imm8 zmm k m128
 //	VEXTRACTI64X2.Z imm8 zmm k xmm
-func VEXTRACTI64X2_Z(i, yz, k, mx operand.Op) (*intrep.Instruction, error) {
-	return build(opcVEXTRACTI64X2.Forms(), sffxs{sffxZ}, []operand.Op{i, yz, k, mx})
+func VEXTRACTI64X2_Z(i, yz, k, x operand.Op) (*intrep.Instruction, error) {
+	return build(opcVEXTRACTI64X2.Forms(), sffxs{sffxZ}, []operand.Op{i, yz, k, x})
 }
 
 // VEXTRACTI64X4: Extract 256 Bits of Packed Quadword Integer Values.
@@ -13826,10 +13806,9 @@ func VEXTRACTI64X4(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VEXTRACTI64X4.Z imm8 zmm k m256
 //	VEXTRACTI64X4.Z imm8 zmm k ymm
-func VEXTRACTI64X4_Z(i, z, k, my operand.Op) (*intrep.Instruction, error) {
-	return build(opcVEXTRACTI64X4.Forms(), sffxs{sffxZ}, []operand.Op{i, z, k, my})
+func VEXTRACTI64X4_Z(i, z, k, y operand.Op) (*intrep.Instruction, error) {
+	return build(opcVEXTRACTI64X4.Forms(), sffxs{sffxZ}, []operand.Op{i, z, k, y})
 }
 
 // VEXTRACTPS: Extract Packed Single Precision Floating-Point Value.
@@ -22966,15 +22945,12 @@ func VMOVAPD(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 //	VMOVAPD.Z m128 k xmm
 //	VMOVAPD.Z m256 k ymm
-//	VMOVAPD.Z xmm  k m128
 //	VMOVAPD.Z xmm  k xmm
-//	VMOVAPD.Z ymm  k m256
 //	VMOVAPD.Z ymm  k ymm
 //	VMOVAPD.Z m512 k zmm
-//	VMOVAPD.Z zmm  k m512
 //	VMOVAPD.Z zmm  k zmm
-func VMOVAPD_Z(mxyz, k, mxyz1 operand.Op) (*intrep.Instruction, error) {
-	return build(opcVMOVAPD.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, mxyz1})
+func VMOVAPD_Z(mxyz, k, xyz operand.Op) (*intrep.Instruction, error) {
+	return build(opcVMOVAPD.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, xyz})
 }
 
 // VMOVAPS: Move Aligned Packed Single-Precision Floating-Point Values.
@@ -23009,15 +22985,12 @@ func VMOVAPS(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 //	VMOVAPS.Z m128 k xmm
 //	VMOVAPS.Z m256 k ymm
-//	VMOVAPS.Z xmm  k m128
 //	VMOVAPS.Z xmm  k xmm
-//	VMOVAPS.Z ymm  k m256
 //	VMOVAPS.Z ymm  k ymm
 //	VMOVAPS.Z m512 k zmm
-//	VMOVAPS.Z zmm  k m512
 //	VMOVAPS.Z zmm  k zmm
-func VMOVAPS_Z(mxyz, k, mxyz1 operand.Op) (*intrep.Instruction, error) {
-	return build(opcVMOVAPS.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, mxyz1})
+func VMOVAPS_Z(mxyz, k, xyz operand.Op) (*intrep.Instruction, error) {
+	return build(opcVMOVAPS.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, xyz})
 }
 
 // VMOVD: Move Doubleword.
@@ -23112,15 +23085,12 @@ func VMOVDQA32(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 //	VMOVDQA32.Z m128 k xmm
 //	VMOVDQA32.Z m256 k ymm
-//	VMOVDQA32.Z xmm  k m128
 //	VMOVDQA32.Z xmm  k xmm
-//	VMOVDQA32.Z ymm  k m256
 //	VMOVDQA32.Z ymm  k ymm
 //	VMOVDQA32.Z m512 k zmm
-//	VMOVDQA32.Z zmm  k m512
 //	VMOVDQA32.Z zmm  k zmm
-func VMOVDQA32_Z(mxyz, k, mxyz1 operand.Op) (*intrep.Instruction, error) {
-	return build(opcVMOVDQA32.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, mxyz1})
+func VMOVDQA32_Z(mxyz, k, xyz operand.Op) (*intrep.Instruction, error) {
+	return build(opcVMOVDQA32.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, xyz})
 }
 
 // VMOVDQA64: Move Aligned Quadword Values.
@@ -23155,15 +23125,12 @@ func VMOVDQA64(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 //	VMOVDQA64.Z m128 k xmm
 //	VMOVDQA64.Z m256 k ymm
-//	VMOVDQA64.Z xmm  k m128
 //	VMOVDQA64.Z xmm  k xmm
-//	VMOVDQA64.Z ymm  k m256
 //	VMOVDQA64.Z ymm  k ymm
 //	VMOVDQA64.Z m512 k zmm
-//	VMOVDQA64.Z zmm  k m512
 //	VMOVDQA64.Z zmm  k zmm
-func VMOVDQA64_Z(mxyz, k, mxyz1 operand.Op) (*intrep.Instruction, error) {
-	return build(opcVMOVDQA64.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, mxyz1})
+func VMOVDQA64_Z(mxyz, k, xyz operand.Op) (*intrep.Instruction, error) {
+	return build(opcVMOVDQA64.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, xyz})
 }
 
 // VMOVDQU: Move Unaligned Double Quadword.
@@ -23212,15 +23179,12 @@ func VMOVDQU16(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 //	VMOVDQU16.Z m128 k xmm
 //	VMOVDQU16.Z m256 k ymm
-//	VMOVDQU16.Z xmm  k m128
 //	VMOVDQU16.Z xmm  k xmm
-//	VMOVDQU16.Z ymm  k m256
 //	VMOVDQU16.Z ymm  k ymm
 //	VMOVDQU16.Z m512 k zmm
-//	VMOVDQU16.Z zmm  k m512
 //	VMOVDQU16.Z zmm  k zmm
-func VMOVDQU16_Z(mxyz, k, mxyz1 operand.Op) (*intrep.Instruction, error) {
-	return build(opcVMOVDQU16.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, mxyz1})
+func VMOVDQU16_Z(mxyz, k, xyz operand.Op) (*intrep.Instruction, error) {
+	return build(opcVMOVDQU16.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, xyz})
 }
 
 // VMOVDQU32: Move Unaligned Doubleword Values.
@@ -23255,15 +23219,12 @@ func VMOVDQU32(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 //	VMOVDQU32.Z m128 k xmm
 //	VMOVDQU32.Z m256 k ymm
-//	VMOVDQU32.Z xmm  k m128
 //	VMOVDQU32.Z xmm  k xmm
-//	VMOVDQU32.Z ymm  k m256
 //	VMOVDQU32.Z ymm  k ymm
 //	VMOVDQU32.Z m512 k zmm
-//	VMOVDQU32.Z zmm  k m512
 //	VMOVDQU32.Z zmm  k zmm
-func VMOVDQU32_Z(mxyz, k, mxyz1 operand.Op) (*intrep.Instruction, error) {
-	return build(opcVMOVDQU32.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, mxyz1})
+func VMOVDQU32_Z(mxyz, k, xyz operand.Op) (*intrep.Instruction, error) {
+	return build(opcVMOVDQU32.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, xyz})
 }
 
 // VMOVDQU64: Move Unaligned Quadword Values.
@@ -23298,15 +23259,12 @@ func VMOVDQU64(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 //	VMOVDQU64.Z m128 k xmm
 //	VMOVDQU64.Z m256 k ymm
-//	VMOVDQU64.Z xmm  k m128
 //	VMOVDQU64.Z xmm  k xmm
-//	VMOVDQU64.Z ymm  k m256
 //	VMOVDQU64.Z ymm  k ymm
 //	VMOVDQU64.Z m512 k zmm
-//	VMOVDQU64.Z zmm  k m512
 //	VMOVDQU64.Z zmm  k zmm
-func VMOVDQU64_Z(mxyz, k, mxyz1 operand.Op) (*intrep.Instruction, error) {
-	return build(opcVMOVDQU64.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, mxyz1})
+func VMOVDQU64_Z(mxyz, k, xyz operand.Op) (*intrep.Instruction, error) {
+	return build(opcVMOVDQU64.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, xyz})
 }
 
 // VMOVDQU8: Move Unaligned Byte Values.
@@ -23341,15 +23299,12 @@ func VMOVDQU8(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 //	VMOVDQU8.Z m128 k xmm
 //	VMOVDQU8.Z m256 k ymm
-//	VMOVDQU8.Z xmm  k m128
 //	VMOVDQU8.Z xmm  k xmm
-//	VMOVDQU8.Z ymm  k m256
 //	VMOVDQU8.Z ymm  k ymm
 //	VMOVDQU8.Z m512 k zmm
-//	VMOVDQU8.Z zmm  k m512
 //	VMOVDQU8.Z zmm  k zmm
-func VMOVDQU8_Z(mxyz, k, mxyz1 operand.Op) (*intrep.Instruction, error) {
-	return build(opcVMOVDQU8.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, mxyz1})
+func VMOVDQU8_Z(mxyz, k, xyz operand.Op) (*intrep.Instruction, error) {
+	return build(opcVMOVDQU8.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, xyz})
 }
 
 // VMOVHLPS: Move Packed Single-Precision Floating-Point Values High to Low.
@@ -23635,15 +23590,12 @@ func VMOVUPD(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 //	VMOVUPD.Z m128 k xmm
 //	VMOVUPD.Z m256 k ymm
-//	VMOVUPD.Z xmm  k m128
 //	VMOVUPD.Z xmm  k xmm
-//	VMOVUPD.Z ymm  k m256
 //	VMOVUPD.Z ymm  k ymm
 //	VMOVUPD.Z m512 k zmm
-//	VMOVUPD.Z zmm  k m512
 //	VMOVUPD.Z zmm  k zmm
-func VMOVUPD_Z(mxyz, k, mxyz1 operand.Op) (*intrep.Instruction, error) {
-	return build(opcVMOVUPD.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, mxyz1})
+func VMOVUPD_Z(mxyz, k, xyz operand.Op) (*intrep.Instruction, error) {
+	return build(opcVMOVUPD.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, xyz})
 }
 
 // VMOVUPS: Move Unaligned Packed Single-Precision Floating-Point Values.
@@ -23678,15 +23630,12 @@ func VMOVUPS(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 //	VMOVUPS.Z m128 k xmm
 //	VMOVUPS.Z m256 k ymm
-//	VMOVUPS.Z xmm  k m128
 //	VMOVUPS.Z xmm  k xmm
-//	VMOVUPS.Z ymm  k m256
 //	VMOVUPS.Z ymm  k ymm
 //	VMOVUPS.Z m512 k zmm
-//	VMOVUPS.Z zmm  k m512
 //	VMOVUPS.Z zmm  k zmm
-func VMOVUPS_Z(mxyz, k, mxyz1 operand.Op) (*intrep.Instruction, error) {
-	return build(opcVMOVUPS.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, mxyz1})
+func VMOVUPS_Z(mxyz, k, xyz operand.Op) (*intrep.Instruction, error) {
+	return build(opcVMOVUPS.Forms(), sffxs{sffxZ}, []operand.Op{mxyz, k, xyz})
 }
 
 // VMPSADBW: Compute Multiple Packed Sums of Absolute Difference.
@@ -26330,14 +26279,11 @@ func VPCOMPRESSD(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPCOMPRESSD.Z xmm k m128
 //	VPCOMPRESSD.Z xmm k xmm
-//	VPCOMPRESSD.Z ymm k m256
 //	VPCOMPRESSD.Z ymm k ymm
-//	VPCOMPRESSD.Z zmm k m512
 //	VPCOMPRESSD.Z zmm k zmm
-func VPCOMPRESSD_Z(xyz, k, mxyz operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPCOMPRESSD.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mxyz})
+func VPCOMPRESSD_Z(xyz, k, xyz1 operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPCOMPRESSD.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, xyz1})
 }
 
 // VPCOMPRESSQ: Store Sparse Packed Quadword Integer Values into Dense Memory/Register.
@@ -26364,14 +26310,11 @@ func VPCOMPRESSQ(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPCOMPRESSQ.Z xmm k m128
 //	VPCOMPRESSQ.Z xmm k xmm
-//	VPCOMPRESSQ.Z ymm k m256
 //	VPCOMPRESSQ.Z ymm k ymm
-//	VPCOMPRESSQ.Z zmm k m512
 //	VPCOMPRESSQ.Z zmm k zmm
-func VPCOMPRESSQ_Z(xyz, k, mxyz operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPCOMPRESSQ.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mxyz})
+func VPCOMPRESSQ_Z(xyz, k, xyz1 operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPCOMPRESSQ.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, xyz1})
 }
 
 // VPCOMPRESSW: Store Sparse Packed Word Integer Values into Dense Memory/Register.
@@ -29331,14 +29274,11 @@ func VPMOVDB(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVDB.Z xmm k m32
 //	VPMOVDB.Z xmm k xmm
-//	VPMOVDB.Z ymm k m64
 //	VPMOVDB.Z ymm k xmm
-//	VPMOVDB.Z zmm k m128
 //	VPMOVDB.Z zmm k xmm
-func VPMOVDB_Z(xyz, k, mx operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVDB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mx})
+func VPMOVDB_Z(xyz, k, x operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVDB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, x})
 }
 
 // VPMOVDW: Down Convert Packed Doubleword Values to Word Values with Truncation.
@@ -29365,14 +29305,11 @@ func VPMOVDW(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVDW.Z xmm k m64
 //	VPMOVDW.Z xmm k xmm
-//	VPMOVDW.Z ymm k m128
 //	VPMOVDW.Z ymm k xmm
-//	VPMOVDW.Z zmm k m256
 //	VPMOVDW.Z zmm k ymm
-func VPMOVDW_Z(xyz, k, mxy operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVDW.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mxy})
+func VPMOVDW_Z(xyz, k, xy operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVDW.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, xy})
 }
 
 // VPMOVM2B: Expand Bits of Mask Register to Packed Byte Integers.
@@ -29464,14 +29401,11 @@ func VPMOVQB(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVQB.Z xmm k m16
 //	VPMOVQB.Z xmm k xmm
-//	VPMOVQB.Z ymm k m32
 //	VPMOVQB.Z ymm k xmm
-//	VPMOVQB.Z zmm k m64
 //	VPMOVQB.Z zmm k xmm
-func VPMOVQB_Z(xyz, k, mx operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVQB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mx})
+func VPMOVQB_Z(xyz, k, x operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVQB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, x})
 }
 
 // VPMOVQD: Down Convert Packed Quadword Values to Doubleword Values with Truncation.
@@ -29498,14 +29432,11 @@ func VPMOVQD(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVQD.Z xmm k m64
 //	VPMOVQD.Z xmm k xmm
-//	VPMOVQD.Z ymm k m128
 //	VPMOVQD.Z ymm k xmm
-//	VPMOVQD.Z zmm k m256
 //	VPMOVQD.Z zmm k ymm
-func VPMOVQD_Z(xyz, k, mxy operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVQD.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mxy})
+func VPMOVQD_Z(xyz, k, xy operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVQD.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, xy})
 }
 
 // VPMOVQW: Down Convert Packed Quadword Values to Word Values with Truncation.
@@ -29532,14 +29463,11 @@ func VPMOVQW(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVQW.Z xmm k m32
 //	VPMOVQW.Z xmm k xmm
-//	VPMOVQW.Z ymm k m64
 //	VPMOVQW.Z ymm k xmm
-//	VPMOVQW.Z zmm k m128
 //	VPMOVQW.Z zmm k xmm
-func VPMOVQW_Z(xyz, k, mx operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVQW.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mx})
+func VPMOVQW_Z(xyz, k, x operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVQW.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, x})
 }
 
 // VPMOVSDB: Down Convert Packed Doubleword Values to Byte Values with Signed Saturation.
@@ -29566,14 +29494,11 @@ func VPMOVSDB(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVSDB.Z xmm k m32
 //	VPMOVSDB.Z xmm k xmm
-//	VPMOVSDB.Z ymm k m64
 //	VPMOVSDB.Z ymm k xmm
-//	VPMOVSDB.Z zmm k m128
 //	VPMOVSDB.Z zmm k xmm
-func VPMOVSDB_Z(xyz, k, mx operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVSDB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mx})
+func VPMOVSDB_Z(xyz, k, x operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVSDB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, x})
 }
 
 // VPMOVSDW: Down Convert Packed Doubleword Values to Word Values with Signed Saturation.
@@ -29600,14 +29525,11 @@ func VPMOVSDW(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVSDW.Z xmm k m64
 //	VPMOVSDW.Z xmm k xmm
-//	VPMOVSDW.Z ymm k m128
 //	VPMOVSDW.Z ymm k xmm
-//	VPMOVSDW.Z zmm k m256
 //	VPMOVSDW.Z zmm k ymm
-func VPMOVSDW_Z(xyz, k, mxy operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVSDW.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mxy})
+func VPMOVSDW_Z(xyz, k, xy operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVSDW.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, xy})
 }
 
 // VPMOVSQB: Down Convert Packed Quadword Values to Byte Values with Signed Saturation.
@@ -29634,14 +29556,11 @@ func VPMOVSQB(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVSQB.Z xmm k m16
 //	VPMOVSQB.Z xmm k xmm
-//	VPMOVSQB.Z ymm k m32
 //	VPMOVSQB.Z ymm k xmm
-//	VPMOVSQB.Z zmm k m64
 //	VPMOVSQB.Z zmm k xmm
-func VPMOVSQB_Z(xyz, k, mx operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVSQB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mx})
+func VPMOVSQB_Z(xyz, k, x operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVSQB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, x})
 }
 
 // VPMOVSQD: Down Convert Packed Quadword Values to Doubleword Values with Signed Saturation.
@@ -29668,14 +29587,11 @@ func VPMOVSQD(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVSQD.Z xmm k m64
 //	VPMOVSQD.Z xmm k xmm
-//	VPMOVSQD.Z ymm k m128
 //	VPMOVSQD.Z ymm k xmm
-//	VPMOVSQD.Z zmm k m256
 //	VPMOVSQD.Z zmm k ymm
-func VPMOVSQD_Z(xyz, k, mxy operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVSQD.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mxy})
+func VPMOVSQD_Z(xyz, k, xy operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVSQD.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, xy})
 }
 
 // VPMOVSQW: Down Convert Packed Quadword Values to Word Values with Signed Saturation.
@@ -29702,14 +29618,11 @@ func VPMOVSQW(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVSQW.Z xmm k m32
 //	VPMOVSQW.Z xmm k xmm
-//	VPMOVSQW.Z ymm k m64
 //	VPMOVSQW.Z ymm k xmm
-//	VPMOVSQW.Z zmm k m128
 //	VPMOVSQW.Z zmm k xmm
-func VPMOVSQW_Z(xyz, k, mx operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVSQW.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mx})
+func VPMOVSQW_Z(xyz, k, x operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVSQW.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, x})
 }
 
 // VPMOVSWB: Down Convert Packed Word Values to Byte Values with Signed Saturation.
@@ -29736,14 +29649,11 @@ func VPMOVSWB(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVSWB.Z xmm k m64
 //	VPMOVSWB.Z xmm k xmm
-//	VPMOVSWB.Z ymm k m128
 //	VPMOVSWB.Z ymm k xmm
-//	VPMOVSWB.Z zmm k m256
 //	VPMOVSWB.Z zmm k ymm
-func VPMOVSWB_Z(xyz, k, mxy operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVSWB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mxy})
+func VPMOVSWB_Z(xyz, k, xy operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVSWB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, xy})
 }
 
 // VPMOVSXBD: Move Packed Byte Integers to Doubleword Integers with Sign Extension.
@@ -29974,14 +29884,11 @@ func VPMOVUSDB(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVUSDB.Z xmm k m32
 //	VPMOVUSDB.Z xmm k xmm
-//	VPMOVUSDB.Z ymm k m64
 //	VPMOVUSDB.Z ymm k xmm
-//	VPMOVUSDB.Z zmm k m128
 //	VPMOVUSDB.Z zmm k xmm
-func VPMOVUSDB_Z(xyz, k, mx operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVUSDB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mx})
+func VPMOVUSDB_Z(xyz, k, x operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVUSDB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, x})
 }
 
 // VPMOVUSDW: Down Convert Packed Doubleword Values to Word Values with Unsigned Saturation.
@@ -30008,14 +29915,11 @@ func VPMOVUSDW(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVUSDW.Z xmm k m64
 //	VPMOVUSDW.Z xmm k xmm
-//	VPMOVUSDW.Z ymm k m128
 //	VPMOVUSDW.Z ymm k xmm
-//	VPMOVUSDW.Z zmm k m256
 //	VPMOVUSDW.Z zmm k ymm
-func VPMOVUSDW_Z(xyz, k, mxy operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVUSDW.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mxy})
+func VPMOVUSDW_Z(xyz, k, xy operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVUSDW.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, xy})
 }
 
 // VPMOVUSQB: Down Convert Packed Quadword Values to Byte Values with Unsigned Saturation.
@@ -30042,14 +29946,11 @@ func VPMOVUSQB(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVUSQB.Z xmm k m16
 //	VPMOVUSQB.Z xmm k xmm
-//	VPMOVUSQB.Z ymm k m32
 //	VPMOVUSQB.Z ymm k xmm
-//	VPMOVUSQB.Z zmm k m64
 //	VPMOVUSQB.Z zmm k xmm
-func VPMOVUSQB_Z(xyz, k, mx operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVUSQB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mx})
+func VPMOVUSQB_Z(xyz, k, x operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVUSQB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, x})
 }
 
 // VPMOVUSQD: Down Convert Packed Quadword Values to Doubleword Values with Unsigned Saturation.
@@ -30076,14 +29977,11 @@ func VPMOVUSQD(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVUSQD.Z xmm k m64
 //	VPMOVUSQD.Z xmm k xmm
-//	VPMOVUSQD.Z ymm k m128
 //	VPMOVUSQD.Z ymm k xmm
-//	VPMOVUSQD.Z zmm k m256
 //	VPMOVUSQD.Z zmm k ymm
-func VPMOVUSQD_Z(xyz, k, mxy operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVUSQD.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mxy})
+func VPMOVUSQD_Z(xyz, k, xy operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVUSQD.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, xy})
 }
 
 // VPMOVUSQW: Down Convert Packed Quadword Values to Word Values with Unsigned Saturation.
@@ -30110,14 +30008,11 @@ func VPMOVUSQW(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVUSQW.Z xmm k m32
 //	VPMOVUSQW.Z xmm k xmm
-//	VPMOVUSQW.Z ymm k m64
 //	VPMOVUSQW.Z ymm k xmm
-//	VPMOVUSQW.Z zmm k m128
 //	VPMOVUSQW.Z zmm k xmm
-func VPMOVUSQW_Z(xyz, k, mx operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVUSQW.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mx})
+func VPMOVUSQW_Z(xyz, k, x operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVUSQW.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, x})
 }
 
 // VPMOVUSWB: Down Convert Packed Word Values to Byte Values with Unsigned Saturation.
@@ -30144,14 +30039,11 @@ func VPMOVUSWB(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVUSWB.Z xmm k m64
 //	VPMOVUSWB.Z xmm k xmm
-//	VPMOVUSWB.Z ymm k m128
 //	VPMOVUSWB.Z ymm k xmm
-//	VPMOVUSWB.Z zmm k m256
 //	VPMOVUSWB.Z zmm k ymm
-func VPMOVUSWB_Z(xyz, k, mxy operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVUSWB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mxy})
+func VPMOVUSWB_Z(xyz, k, xy operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVUSWB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, xy})
 }
 
 // VPMOVW2M: Move Signs of Packed Word Integers to Mask Register.
@@ -30189,14 +30081,11 @@ func VPMOVWB(ops ...operand.Op) (*intrep.Instruction, error) {
 //
 // Forms:
 //
-//	VPMOVWB.Z xmm k m64
 //	VPMOVWB.Z xmm k xmm
-//	VPMOVWB.Z ymm k m128
 //	VPMOVWB.Z ymm k xmm
-//	VPMOVWB.Z zmm k m256
 //	VPMOVWB.Z zmm k ymm
-func VPMOVWB_Z(xyz, k, mxy operand.Op) (*intrep.Instruction, error) {
-	return build(opcVPMOVWB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, mxy})
+func VPMOVWB_Z(xyz, k, xy operand.Op) (*intrep.Instruction, error) {
+	return build(opcVPMOVWB.Forms(), sffxs{sffxZ}, []operand.Op{xyz, k, xy})
 }
 
 // VPMOVZXBD: Move Packed Byte Integers to Doubleword Integers with Zero Extension.
