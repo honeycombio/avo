@@ -20,7 +20,7 @@ func printCompiledARM64(t *testing.T, ctx *build.Context, cfg printer.Config) (s
 		t.Fatal(err)
 	}
 	if err := pass.Compile.Execute(f); err != nil {
-		t.Fatal(err)
+		return "", err
 	}
 	out, err := printer.NewARM64Asm(cfg).Print(f)
 	return string(out), err
@@ -104,6 +104,11 @@ func TestARM64Call(t *testing.T) {
 			ctx.PXOR(x, x)
 			ctx.CALL(memmove)
 			ctx.MOVOU(x, operand.Mem{Base: ctx.Load(ctx.Param("p"), ctx.GP64())})
+		}, "needed after the call"}, // refused by a pass, for any architecture
+		{"LiveVector", func(ctx *build.Context) {
+			ctx.PXOR(reg.X0, reg.X0)
+			ctx.CALL(memmove)
+			ctx.MOVOU(reg.X0, operand.Mem{Base: ctx.Load(ctx.Param("p"), ctx.GP64())})
 		}, "X0 would be overwritten"},
 		{"LiveAroundLoop", func(ctx *build.Context) {
 			n := ctx.GP64()
@@ -114,7 +119,7 @@ func TestARM64Call(t *testing.T) {
 			ctx.CALL(memmove)
 			ctx.JMP(operand.LabelRef("loop"))
 			ctx.Label("done")
-		}, "would be overwritten"},
+		}, "needed after the call"},
 		{"RegisterResult", func(ctx *build.Context) {
 			ctx.CALL(operand.LabelRef("·f(SB)"))
 			ctx.INCQ(reg.RAX)

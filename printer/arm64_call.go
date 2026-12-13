@@ -17,11 +17,11 @@ import (
 // which is the shift frameAdjust already applies to every local. So the same
 // stores set up the arguments on both.
 //
-// ABI0 preserves no register but g. avo does not model that: it would keep a
-// value in a register across the call without complaint. checkCalls refuses
-// instead. The amd64 printer leaves this to the author, whose own functions may
-// keep to a private convention; calls that return a result in a register do not
-// lower, as it looks like a register that was live across the call.
+// ABI0 preserves no register but g. pass.VerifyCalls refuses to keep a value in a
+// virtual register across a call, and checkCalls in a physical one too. The amd64
+// printer leaves those to the author, whose own functions may keep to a private
+// convention; calls that return a result in a register do not lower, as it looks
+// like a register that was live across the call.
 //
 // Nor does avo know of arguments in registers, which such a convention may have.
 // So everything here that removes or renames a register takes a call to read them
