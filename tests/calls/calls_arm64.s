@@ -37,6 +37,6 @@ TEXT ·CallGoPointer(SB), $16-16
 // func CallGoNoLocals()
 TEXT ·CallGoNoLocals(SB), $8
 	NO_LOCAL_POINTERS
-	MOVD $0, R4
 	CALL ·goCollect(SB)
+	MOVD $0, R4
 	RET

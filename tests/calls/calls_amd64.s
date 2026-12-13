@@ -31,6 +31,6 @@ TEXT ·CallGoPointer(SB), $16-16
 // func CallGoNoLocals()
 TEXT ·CallGoNoLocals(SB), $8
 	NO_LOCAL_POINTERS
-	XORQ BP, BP
 	CALL ·goCollect(SB)
+	XORQ BP, BP
 	RET

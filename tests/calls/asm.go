@@ -38,8 +38,8 @@ func main() {
 
 	TEXT("CallGoNoLocals", 0, "func()")
 	Doc("CallGoNoLocals calls goCollect. avo adds a local to save the base pointer.")
-	XORQ(reg.RBP, reg.RBP)
 	CALL(LabelRef("·goCollect(SB)"))
+	XORQ(reg.RBP, reg.RBP)
 	RET()
 
 	Generate()
