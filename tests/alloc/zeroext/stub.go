@@ -5,3 +5,21 @@ package zeroext
 // UpperHalves runs instructions that clear the upper half of their destination,
 // and returns the bits of it that any of them left.
 func UpperHalves(x uint64, count uint64) uint64
+
+// MoveThenMOVD returns the lower half of x, if src is zero and that half is not.
+func MoveThenMOVD(x uint64, src uint64) uint64
+
+// MoveThenMOVQ returns the lower half of x, if src is zero and that half is not.
+func MoveThenMOVQ(x uint64, src uint64) uint64
+
+// MoveThenBSFL returns the lower half of x, if src is zero and that half is not.
+func MoveThenBSFL(x uint64, src uint64) uint64
+
+// MoveThenBSRL returns the lower half of x, if src is zero and that half is not.
+func MoveThenBSRL(x uint64, src uint64) uint64
+
+// MoveThenCMPXCHGL returns the lower half of x, if src is zero and that half is not.
+func MoveThenCMPXCHGL(x uint64, src uint64) uint64
+
+// MoveThenNative returns the lower half of x, if src is zero and that half is not.
+func MoveThenNative(x uint64, src uint64) uint64

@@ -142,6 +142,10 @@ func (p *goasm) flush() {
 		lines = append(lines, [2]string{i.OpcodeWithSuffixes(), joinOperands(i.Operands)})
 	}
 
+	for j, l := range lines {
+		lines[j][1] = byteSource(l[0], l[1])
+	}
+
 	// Determine instruction width. Instructions with no operands are not
 	// considered in this calculation.
 	width := 0
@@ -161,6 +165,22 @@ func (p *goasm) flush() {
 	}
 
 	p.instructions = nil
+}
+
+// byteSource returns the operands of an instruction with the name that a byte
+// register needs in CRC32B. Elsewhere, Go's assembler takes SI to be the low byte of
+// that register if it is a byte operand. But here it would encode DH, and BH for DI
+// and CH for BP, without an error.
+func byteSource(opcode, operands string) string {
+	if opcode != "CRC32B" {
+		return operands
+	}
+	src, dst, _ := strings.Cut(operands, ",")
+	switch src {
+	case "SI", "DI", "BP":
+		return src + "B," + dst
+	}
+	return operands
 }
 
 // native returns the lines of an instruction written for amd64.

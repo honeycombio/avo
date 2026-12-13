@@ -10097,6 +10097,16 @@ TEXT ·MovlX(SB), NOSPLIT, $0-16
 	MOVD  X0, 8(CX)
 	RET
 
+// func MovlThenMovd(x uint64) uint64
+// Requires: SSE2
+TEXT ·MovlThenMovd(SB), NOSPLIT, $0-16
+	MOVQ x+0(FP), AX
+	MOVL AX, AX
+	MOVD AX, X0
+	MOVQ X0, AX
+	MOVQ AX, ret+8(FP)
+	RET
+
 // func MovqXByte(x uint64) uint64
 // Requires: SSE2
 TEXT ·MovqXByte(SB), NOSPLIT, $0-16

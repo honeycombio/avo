@@ -118,6 +118,20 @@ func TestPruneZeroExtendingSelfMoves(t *testing.T) {
 			ctx.Label("label")
 			ctx.MOVL(y.As32(), operand.Mem{Base: reg.RCX})
 		}, 1},
+		{"virtual, upper half read by a 64-bit move to a vector register", func(ctx *build.Context) {
+			x, y, v := ctx.GP64(), ctx.GP64(), ctx.XMM()
+			ctx.MOVQ(operand.Mem{Base: reg.RCX}, x)
+			ctx.MOVL(x.As32(), y.As32())
+			ctx.MOVD(y.As32(), v)
+			ctx.MOVOU(v, operand.Mem{Base: reg.RCX})
+		}, 1},
+		{"virtual, upper half not read by a 32-bit move to a vector register", func(ctx *build.Context) {
+			x, y, v := ctx.GP64(), ctx.GP64(), ctx.XMM()
+			ctx.MOVQ(operand.Mem{Base: reg.RCX}, x)
+			ctx.MOVL(x.As32(), y.As32())
+			ctx.VMOVD(y.As32(), v)
+			ctx.MOVOU(v, operand.Mem{Base: reg.RCX})
+		}, 0},
 		{"virtual, two in a row of which the last is read", func(ctx *build.Context) {
 			x := ctx.GP64()
 			ctx.MOVQ(operand.Mem{Base: reg.RCX}, x)

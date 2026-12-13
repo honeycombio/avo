@@ -52,6 +52,12 @@ func TestMovlX(t *testing.T) {
 	}
 }
 
+func TestMovlThenMovd(t *testing.T) {
+	if got, want := MovlThenMovd(0x1111111122222222), uint64(0x22222222); got != want {
+		t.Errorf("got %#x, want %#x", got, want)
+	}
+}
+
 func TestMulLWide(t *testing.T) {
 	xs := []uint64{0, 1, 7, 0x7fffffff, 0x80000000, 0xffffffff, 0x123456789, ^uint64(0)}
 	for _, x := range xs {

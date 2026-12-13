@@ -1025,6 +1025,17 @@ func main() {
 		RET()
 	}
 
+	// MovlThenMovd: MOVL clears the upper half, which MOVD then moves too.
+	TEXT("MovlThenMovd", NOSPLIT, "func(x uint64) uint64")
+	{
+		y, v := GP64(), XMM()
+		MOVL(Load(Param("x"), GP64()).(reg.GPVirtual).As32(), y.As32())
+		MOVD(y.As32(), v)
+		MOVQ(v, y)
+		Store(y, ReturnIndex(0))
+		RET()
+	}
+
 	// MovqXByte: as a byte extraction that the lowering folds if it is from a
 	// general-purpose register.
 	TEXT("MovqXByte", NOSPLIT, "func(x uint64) uint64")
