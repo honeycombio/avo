@@ -856,6 +856,13 @@ TEXT ·IncL(SB), NOSPLIT, $0-16
 	MOVQ AX, ret+8(FP)
 	RET
 
+// func ShlB33(x uint64) uint64
+TEXT ·ShlB33(SB), NOSPLIT, $0-16
+	MOVQ x+0(FP), AX
+	SHLB $0x21, AL
+	MOVQ AX, ret+8(FP)
+	RET
+
 // func ShlB2(x uint64) uint64
 TEXT ·ShlB2(SB), NOSPLIT, $0-16
 	MOVQ x+0(FP), AX
@@ -10032,6 +10039,74 @@ TEXT ·BextrMem(SB), NOSPLIT, $0-32
 	MOVQ   ctrl+16(FP), DX
 	BEXTRQ DX, (AX)(CX*8), AX
 	MOVQ   AX, ret+24(FP)
+	RET
+
+// func Bextr(x uint64, ctrl uint64) uint64
+// Requires: BMI
+TEXT ·Bextr(SB), NOSPLIT, $0-24
+	MOVQ   x+0(FP), AX
+	MOVQ   ctrl+8(FP), CX
+	BEXTRQ CX, AX, CX
+	MOVQ   CX, ret+16(FP)
+	RET
+
+// func MovqX(x uint64, p *[10]uint64)
+// Requires: SSE2
+TEXT ·MovqX(SB), NOSPLIT, $0-16
+	MOVQ  x+0(FP), AX
+	MOVQ  p+8(FP), CX
+	MOVOU (CX), X0
+	MOVQ  AX, X0
+	MOVOU X0, 16(CX)
+	MOVOU (CX), X0
+	MOVQ  (CX), X0
+	MOVOU X0, 32(CX)
+	MOVOU (CX), X0
+	MOVOU (CX), X0
+	MOVQ  X0, X0
+	MOVOU X0, 48(CX)
+	MOVOU (CX), X0
+	MOVQ  X0, X0
+	MOVOU X0, 64(CX)
+	MOVOU (CX), X0
+	MOVQ  X0, (CX)
+	MOVQ  X0, AX
+	INCQ  AX
+	MOVQ  AX, 8(CX)
+	RET
+
+// func MovqXByte(x uint64) uint64
+// Requires: SSE2
+TEXT ·MovqXByte(SB), NOSPLIT, $0-16
+	MOVQ    x+0(FP), AX
+	MOVQ    AX, X0
+	MOVQ    X0, AX
+	SHRQ    $0x10, AX
+	MOVBQZX AL, AX
+	MOVQ    AX, ret+8(FP)
+	RET
+
+// func MulLWide(x uint64, y uint64) (hi uint64, lo uint64)
+TEXT ·MulLWide(SB), NOSPLIT, $0-32
+	MOVQ  x+0(FP), AX
+	MOVQ  y+8(FP), CX
+	IMULL CX
+	MOVQ  DX, hi+16(FP)
+	MOVQ  AX, lo+24(FP)
+	RET
+
+// func NoFrameLocals(x uint64) uint64
+TEXT ·NoFrameLocals(SB), NOSPLIT|NOFRAME, $16-16
+	MOVQ x+0(FP), AX
+	MOVQ AX, 8(SP)
+	ADDQ 8(SP), AX
+	MOVQ AX, ret+8(FP)
+	RET
+
+// func Context() uint64
+TEXT ·Context(SB), NOSPLIT|NEEDCTXT, $0-8
+	MOVQ 8(DX), AX
+	MOVQ AX, ret+0(FP)
 	RET
 
 // func XorSelfEq(x uint64) uint64

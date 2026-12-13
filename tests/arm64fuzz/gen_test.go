@@ -292,23 +292,18 @@ func (p *program) instruction(f form) {
 	switch f.opcode {
 	case "PCALIGN":
 		ops[0] = operand.U8(8 << p.rand.Intn(4))
-	case "SHLQ", "SHRQ", "SARQ", "ROLQ", "RORQ", "SHLL", "SHRL", "SARL", "ROLL", "RORL", "RORXQ":
+	case "SHLQ", "SHRQ", "SARQ", "ROLQ", "RORQ", "SHLL", "SHRL", "SARL", "ROLL", "RORL", "RORXQ", "SHLB":
 		if f.has(classImm8) {
 			ops[0] = operand.U8(uint8(p.rand.Intn(256))) // must not be negative
 		}
-	case "SHLB":
-		if f.has(classImm8) {
-			ops[0] = operand.U8(uint8(p.rand.Intn(32))) // the arm64 assembler takes no more
-		}
 	case "BZHIQ", "BEXTRQ":
-		// The lowering documents that counts must be below 64, unless loaded
-		// just before.
 		if f.has(classMem) {
 			ops[1] = operand.Mem{Base: gp[p.base], Disp: p.rand.Intn(64)}
 		}
-		if p.oneIn(2) {
-			p.ANDQ(operand.U32(0x3f3f), ops[0])
-		} else {
+		switch p.rand.Intn(3) {
+		case 0:
+			p.ANDQ(operand.U32(0x3f3f), ops[0]) // in range
+		case 1:
 			p.MOVQ(p.imm(32), ops[0])
 		}
 	case "SHLXQ", "SHRXQ", "SARXQ":

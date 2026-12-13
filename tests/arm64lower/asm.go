@@ -506,7 +506,7 @@ func main() {
 
 	// ---- BMI2 bit-field ops ----
 
-	// Bzhi: BZHIQ zeroes bits at index n and above (n < 64).
+	// Bzhi: BZHIQ zeroes bits at index n[7:0] and above.
 	TEXT("Bzhi", NOSPLIT, "func(x, n uint64) uint64")
 	{
 		x := Load(Param("x"), GP64())
@@ -690,6 +690,7 @@ func main() {
 	un("SarQ3", func(x, d reg.GPVirtual) { MOVQ(x, d); SARQ(operand.U8(3), d) })
 	un("SarL3", func(x, d reg.GPVirtual) { MOVQ(x, d); SARL(operand.U8(3), d.As32()) })
 	un("IncL", func(x, d reg.GPVirtual) { MOVQ(x, d); INCL(d.As32()) })
+	un("ShlB33", func(x, d reg.GPVirtual) { MOVQ(x, d); SHLB(operand.U8(33), d.As8()) })
 	un("ShlB2", func(x, d reg.GPVirtual) { MOVQ(x, d); SHLB(operand.U8(2), d.As8()) })
 	un("TzcntQ", func(x, d reg.GPVirtual) { TZCNTQ(x, d) })
 
@@ -957,6 +958,87 @@ func main() {
 		Load(Param("ctrl"), ctrl)
 		BEXTRQ(ctrl, operand.Mem{Base: ptr, Index: i, Scale: 8}, d)
 		Store(d, ReturnIndex(0))
+		RET()
+	}
+
+	// Bextr: BEXTR with a runtime control, in the register that gets the result.
+	TEXT("Bextr", NOSPLIT, "func(x, ctrl uint64) uint64")
+	{
+		x, ctrl := GP64(), GP64()
+		Load(Param("x"), x)
+		Load(Param("ctrl"), ctrl)
+		BEXTRQ(ctrl, x, ctrl)
+		Store(ctrl, ReturnIndex(0))
+		RET()
+	}
+
+	// MovqX: MOVQ to and from a vector register in all its forms. Those that
+	// write one clear its upper half.
+	TEXT("MovqX", NOSPLIT, "func(x uint64, p *[10]uint64)")
+	{
+		x, p := GP64(), GP64()
+		Load(Param("x"), x)
+		Load(Param("p"), p)
+		at := func(i int) operand.Mem { return operand.Mem{Base: p, Disp: 8 * i} }
+		v, w := XMM(), XMM()
+		for i, load := range []func(){
+			func() { MOVQ(x, v) },
+			func() { MOVQ(at(0), v) },
+			func() { MOVOU(at(0), w); MOVQ(w, v) },
+			func() { MOVQ(v, v) },
+		} {
+			MOVOU(at(0), v)
+			load()
+			MOVOU(v, at(2+2*i))
+		}
+		MOVOU(at(0), v)
+		MOVQ(v, at(0))
+		MOVQ(v, x)
+		INCQ(x)
+		MOVQ(x, at(1))
+		RET()
+	}
+
+	// MovqXByte: as a byte extraction that the lowering folds if it is from a
+	// general-purpose register.
+	TEXT("MovqXByte", NOSPLIT, "func(x uint64) uint64")
+	{
+		v, b := XMM(), GP64()
+		MOVQ(Load(Param("x"), GP64()), v)
+		MOVQ(v, b)
+		SHRQ(operand.U8(16), b)
+		MOVBQZX(b.As8(), b)
+		Store(b, ReturnIndex(0))
+		RET()
+	}
+
+	// MulLWide: one-operand IMULL, a signed multiplication into EDX:EAX.
+	TEXT("MulLWide", NOSPLIT, "func(x, y uint64) (hi, lo uint64)")
+	{
+		Load(Param("x"), reg.RAX)
+		IMULL(Load(Param("y"), GP64()).(reg.GPVirtual).As32())
+		Store(reg.RDX, ReturnIndex(0))
+		Store(reg.RAX, ReturnIndex(1))
+		RET()
+	}
+
+	// NoFrameLocals: NOFRAME with locals, which the arm64 assembler refuses.
+	TEXT("NoFrameLocals", NOSPLIT|NOFRAME, "func(x uint64) uint64")
+	{
+		x, slot := GP64(), AllocLocal(16)
+		Load(Param("x"), x)
+		MOVQ(x, slot.Offset(8))
+		ADDQ(slot.Offset(8), x)
+		Store(x, ReturnIndex(0))
+		RET()
+	}
+
+	// Context returns what a closure has after its code pointer.
+	TEXT("Context", NOSPLIT|NEEDCTXT, "func() uint64")
+	{
+		x := GP64()
+		MOVQ(operand.Mem{Base: reg.RDX, Disp: 8}, x)
+		Store(x, ReturnIndex(0))
 		RET()
 	}
 

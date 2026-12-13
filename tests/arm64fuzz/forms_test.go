@@ -220,9 +220,6 @@ func formsOf(opcode string, n int) []form {
 			v /= numClasses
 			ops[i] = f.operands[i].sample(i)
 		}
-		if opcode == "MOVQ" && f.has(classX) {
-			continue // the printer lets these through, but the assembler does not
-		}
 		if !valid(opcode, ops) || f.has(classCL) && valid(opcode, replace(ops, reg.CL, reg.DL)) {
 			continue // or CL is not special
 		}

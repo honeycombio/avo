@@ -168,6 +168,8 @@ func SarL3(x uint64) uint64
 
 func IncL(x uint64) uint64
 
+func ShlB33(x uint64) uint64
+
 func ShlB2(x uint64) uint64
 
 func TzcntQ(x uint64) uint64
@@ -471,6 +473,18 @@ func MovbzxHigh(x uint64) uint64
 func CmovL32(x uint64, y uint64) uint64
 
 func BextrMem(p *[4]uint64, i uint64, ctrl uint64) uint64
+
+func Bextr(x uint64, ctrl uint64) uint64
+
+func MovqX(x uint64, p *[10]uint64)
+
+func MovqXByte(x uint64) uint64
+
+func MulLWide(x uint64, y uint64) (hi uint64, lo uint64)
+
+func NoFrameLocals(x uint64) uint64
+
+func Context() uint64
 
 func XorSelfEq(x uint64) uint64
 

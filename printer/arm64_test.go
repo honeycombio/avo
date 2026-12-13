@@ -2,6 +2,10 @@ package printer_test
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -971,5 +975,82 @@ func TestARM64PromotionKeepsAcceptance(t *testing.T) {
 			}()
 			_, _ = printer.NewARM64Asm(cfg).Print(f)
 		})
+	}
+}
+
+// TestARM64Refused checks labels that the assembler would not take as such,
+// and build constraints that no arm64 build meets.
+func TestARM64Refused(t *testing.T) {
+	label := func(name string) func(*build.Context) {
+		return func(ctx *build.Context) {
+			ctx.Label(name)
+			ctx.DECQ(reg.RAX)
+			ctx.JNE(operand.LabelRef(name))
+		}
+	}
+	constraint := func(expr string) func(*build.Context) {
+		return func(ctx *build.Context) { ctx.ConstraintExpr(expr) }
+	}
+	const badLabel, badConstraint = "choose another name", "constraints exclude arm64"
+	cases := []struct {
+		Name  string
+		Add   func(*build.Context)
+		Error string
+	}{
+		{"Register", label("R5"), badLabel},
+		{"Vector", label("V31"), badLabel},
+		{"ZeroRegister", label("ZR"), badLabel},
+		{"Condition", label("LO"), badLabel},
+		{"SystemRegister", label("TPIDR_EL0"), badLabel},
+		{"Flags", label("NZCV"), badLabel},
+		{"Prefetch", label("PLDL1KEEP"), badLabel},
+		{"Loop", label("LOOP"), ""},
+		{"Lower", label("lo"), ""},
+		{"RegisterPrefix", label("R5_loop"), ""},
+		{"AMD64", constraint("amd64"), badConstraint},
+		{"AMD64AndTag", constraint("amd64,!noasm"), badConstraint},
+		{"NotARM64", constraint("!arm64"), badConstraint},
+		{"Tag", constraint("!noasm"), ""},
+		{"Either", constraint("amd64 arm64"), ""},
+	}
+	for _, c := range cases {
+		t.Run(c.Name, func(t *testing.T) {
+			ctx := build.NewContext()
+			ctx.Function("f")
+			ctx.SignatureExpr("func()")
+			c.Add(ctx)
+			ctx.RET()
+			defer func() {
+				err := fmt.Sprint(recover())
+				if c.Error == "" && err != "<nil>" || !strings.Contains(err, c.Error) {
+					t.Errorf("error %q; expect %q", err, c.Error)
+				}
+			}()
+			printARM64(t, ctx, printer.NewGoRunConfig())
+		})
+	}
+}
+
+// TestARM64SpecialNames checks that labels are refused which have the name of an
+// operand in the assembler of the Go toolchain in use.
+func TestARM64SpecialNames(t *testing.T) {
+	dir := filepath.Join(runtime.GOROOT(), "src", "cmd", "internal", "obj", "arm64")
+	for file, name := range map[string]*regexp.Regexp{
+		"specialoperand_string.go": regexp.MustCompile(`_ = x\[SPOP_(\w+)-`),
+		"sysRegEnc.go":             regexp.MustCompile(`\{"(\w+)", REG_`),
+	} {
+		src, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil {
+			t.Skip(err)
+		}
+		names := name.FindAllSubmatch(src, -1)
+		if len(names) < 100 {
+			t.Errorf("found only %d names in %s", len(names), file)
+		}
+		for _, m := range names {
+			if n := string(m[1]); n != "BEGIN" && n != "END" && !printer.ARM64RefusesLabelForTest(n) {
+				t.Errorf("label %s from %s is accepted", n, file)
+			}
+		}
 	}
 }
