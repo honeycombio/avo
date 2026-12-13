@@ -338,11 +338,11 @@ var (
 func VecRegisters(s Spec, n int) []VecPhysical {
 	vs := make([]VecPhysical, n)
 	for i := range vs {
-		r := Vector.Lookup(Index(i), s)
-		if r == nil {
+		r, ok := Vector.Lookup(Index(i), s).(VecPhysical)
+		if !ok {
 			return nil
 		}
-		vs[i] = r.(VecPhysical)
+		vs[i] = r
 	}
 	return vs
 }

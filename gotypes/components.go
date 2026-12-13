@@ -24,7 +24,7 @@ type Basic struct {
 }
 
 // Component provides access to sub-components of a Go type.
-type Component interface {
+type Component interface { //nolint:interfacebloat // they all describe one value
 	// When the component has no further sub-components, Resolve will return a
 	// reference to the components type and memory address. If there was an error
 	// during any previous calls to Component methods, they will be returned at
