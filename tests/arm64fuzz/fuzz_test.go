@@ -128,7 +128,7 @@ func generate(t *testing.T) (seeds []int64, files map[string]*ir.File) {
 // newFile returns a file with the global that programs use.
 func newFile() *ir.File {
 	f := ir.NewFile()
-	f.Includes = []string{"textflag.h"}
+	f.Includes = []string{"textflag.h", "funcdata.h"}
 	table := ir.NewStaticGlobal("table")
 	table.Attributes = attr.RODATA | attr.NOPTR
 	for i := range 8 {

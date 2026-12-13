@@ -17,6 +17,9 @@ import (
 // which is the shift frameAdjust already applies to every local. So the same
 // stores set up the arguments on both.
 //
+// A caller with locals needs NO_LOCAL_POINTERS on either architecture. See
+// build.NoLocalPointers.
+//
 // ABI0 preserves no register but g. pass.VerifyCalls refuses to keep a value in a
 // virtual register across a call, and checkCalls in a physical one too. The amd64
 // printer leaves those to the author, whose own functions may keep to a private

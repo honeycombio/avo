@@ -4,6 +4,7 @@
 //go:build arm64
 
 #include "textflag.h"
+#include "funcdata.h"
 
 // func Add(x uint64, y uint64) uint64
 TEXT ·Add(SB), NOSPLIT, $0-24
@@ -9888,6 +9889,7 @@ maddloop:
 
 // func CallMove(dst *byte, src *byte, n int, reps int, x uint64) uint64
 TEXT ·CallMove(SB), NOSPLIT, $48-48
+	NO_LOCAL_POINTERS
 	MOVD dst+0(FP), R19
 	MOVD reps+24(FP), R0
 	MOVD R0, 40(RSP)

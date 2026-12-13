@@ -831,6 +831,10 @@ func (p *arm64) function(f *ir.Function, twins map[string]twinPair) {
 	p.Printf(", %s\n", textsize(f))
 
 	p.clear = true
+	if f.NoLocalPointers {
+		p.Printf("\tNO_LOCAL_POINTERS\n")
+		p.clear = false
+	}
 	nodes := f.Nodes
 	checkFrameBounds(f)
 	a := analyzeFunction(nodes)
