@@ -15,7 +15,12 @@ The first release of this soft fork. It adds arm64 output, and fixes bugs that c
   * A virtual register that is needed after a `CALL`. Save it to memory from `AllocLocal`. (#19)
   * A `CALL` in a function with memory from `AllocLocal`, without `NoLocalPointers`. (#21)
   * A `CALL` of a function outside of the file while BP holds something else than the frame pointer. (#24)
+* **`MOVD` with 32-bit memory moves 64 bits, as it does in Go.** avo listed it as a 32-bit move. Check your generators for it, and use `MOVL`, which now accepts vector registers. (#28)
+* **Functions without AVX-512 instructions are limited to 16 vector registers.** If more are in use at once, allocation fails. Before, the function got `Y16` and up and crashed on CPUs without AVX-512. (#28)
+* `MOVBQZX` from `AH`, `BH`, `CH` or `DH` is an error, like other instructions that cannot encode these registers. Go's assembler silently used another register. `MOVBLZX` does the same and works. (#29)
+* A function with a `CALL` that sets many physical registers can run out of registers for virtual ones. (#30)
 * Instructions with `.Z` and a memory destination, such as `VMOVDQU8_Z(Z0, K1, m)`, are no longer accepted. They do not exist, and crashed with an illegal instruction. (#23)
+* `Doc` adds to the documentation of a function if it is called again, rather than replacing it. (#28)
 
 ### Added
 
@@ -26,6 +31,11 @@ The first release of this soft fork. It adds arm64 output, and fixes bugs that c
   * `printer.NewARM64Asm` and `printer.NewARM64Stubs` provide the same as a library.
 * **Code for one architecture.** `Target` returns the architecture being generated, for use in ordinary Go conditions. `ARM64` and `AMD64` add an instruction written as Go assembly, whose operands take part in register allocation. If `-arch` lists both architectures, `Target` runs the generator again for each. (#3, #14)
 * `NoLocalPointers` declares that the memory from `AllocLocal` holds no pointers, like `NO_LOCAL_POINTERS` in Go assembly. Without it, the program crashed with "missing stackmap" if the stack grew or the garbage collector ran during a `CALL`. (#21)
+* `InternalFunction` makes a function without a Go declaration, for use by other assembly in the same file. Thanks to Garrett Bodley. (#30)
+* Tail calls. `JMP(LabelRef("·f(SB)"))` jumps to another function, which returns to the caller. avo prints it as `RET ·f(SB)`, which releases the frame first. (#30)
+* `MOVL` to and from vector registers. (#28)
+* `Component.Addr` and `MustAddr` return the address of a parameter or field of any type, such as an array. Thanks to Michael McLoughlin. (#30)
+* `reg.VecRegisters` returns the first vector registers of a width. Thanks to BobDu. (#30)
 * Gathers and scatters without a base register, as in `VPGATHERQQ Y1, (Y0*1), Y2`. Thanks to Vaughn Iverson. (#17)
 * `PCALIGN`, with alignments from 8 to 2048. A label directly on a `PCALIGN` is an error, since Go's assembler mishandles jumps to it. Emit the `PCALIGN` before the label.
 
@@ -38,6 +48,13 @@ The first release of this soft fork. It adds arm64 output, and fixes bugs that c
 ### Fixed
 
 * Virtual registers were taken to keep their values over a `CALL`, although the function called may overwrite any register. (#19)
+* A virtual register could overwrite a physical register that held an argument of a later `CALL`. (#30)
+* `Store` of a vector register to a 32-bit integer, such as a `uint32` result, also overwrote the 4 bytes after it. `Load` read 4 bytes too many. (#28)
+* A `MOVL` was removed although the next instruction needed the upper half of the register to be zero. This affected `MOVD`, `MOVQ` and `MOVDQ2Q` to vector registers, and `BSFL`, `BSRL` and `CMPXCHGL`. (#29)
+* `PHSUBW`, `PHSUBSW` and `PHSUBD` with the same register as both sources were treated as reading nothing, so it could be overwritten before them. (#29)
+* `CRC32B` from the low byte of `SI`, `DI` or `BP` read `DH`, `BH` or `CH`. (#29)
+* A run that failed left empty output files, which could make the next run fail too. (#28)
+* Line breaks in `Doc` and `Comment` produced invalid output. (#28)
 * Instructions with a VEX or EVEX prefix were not known to clear the rest of a vector register that they write. Another value in its upper half could be lost. (#20)
 * `-stubs -` without `-out` failed, as the assembly had closed stdout. (#22)
 * Parameters, results and fields of a named type, such as `type ID uint64`, could not be loaded or stored. Thanks to greatroar. (#17)
