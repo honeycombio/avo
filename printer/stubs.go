@@ -41,6 +41,9 @@ func (s *stubs) Print(f *ir.File) ([]byte, error) {
 	s.NL()
 	s.Printf("package %s\n", s.cfg.Pkg)
 	for _, fn := range s.functions(f) {
+		if fn.IsInternal {
+			continue
+		}
 		s.NL()
 		s.Comment(fn.Doc...)
 		for _, pragma := range fn.Pragmas {

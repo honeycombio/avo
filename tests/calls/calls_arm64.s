@@ -3,6 +3,7 @@
 
 //go:build arm64
 
+#include "textflag.h"
 #include "funcdata.h"
 
 // func CallGo(x uint64, how int) uint64
@@ -39,4 +40,20 @@ TEXT ·CallGoNoLocals(SB), $8
 	NO_LOCAL_POINTERS
 	CALL ·goCollect(SB)
 	MOVD $0, R4
+	RET
+
+// func CallInternal(x uint64) uint64
+TEXT ·CallInternal(SB), NOSPLIT, $8-16
+	MOVD x+0(FP), R0
+	ADD  $8, RSP, R6
+	CALL triple<>(SB)
+	MOVD 8(RSP), R0
+	ADD  $1, R0, R0
+	MOVD R0, ret+8(FP)
+	RET
+
+// triple stores 3 * AX at (DI).
+TEXT triple<>(SB), NOSPLIT, $0
+	ADD  R0<<1, R0, R0
+	MOVD R0, (R6)
 	RET

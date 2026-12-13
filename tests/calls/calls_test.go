@@ -45,6 +45,12 @@ func goIncrement(p *uint64, how int) {
 	*p++
 }
 
+func TestCallInternal(t *testing.T) {
+	if got := CallInternal(5); got != 16 {
+		t.Errorf("CallInternal(5) = %d; expect 16", got)
+	}
+}
+
 func goCollect() {
 	disturb(collect)
 	disturb(grow)

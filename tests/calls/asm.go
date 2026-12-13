@@ -42,5 +42,23 @@ func main() {
 	XORQ(reg.RBP, reg.RBP)
 	RET()
 
+	TEXT("CallInternal", NOSPLIT, "func(x uint64) uint64")
+	Doc("CallInternal returns 3x + 1, with the help of an internal function.")
+	result := AllocLocal(8)
+	Load(Param("x"), reg.RAX)
+	LEAQ(result, reg.RDI)
+	CALL(LabelRef("triple<>(SB)"))
+	MOVQ(result, reg.RAX)
+	INCQ(reg.RAX)
+	Store(reg.RAX, ReturnIndex(0))
+	RET()
+
+	InternalFunction("triple")
+	Attributes(NOSPLIT)
+	Doc("triple stores 3 * AX at (DI).")
+	LEAQ(Mem{Base: reg.RAX, Index: reg.RAX, Scale: 2}, reg.RAX)
+	MOVQ(reg.RAX, Mem{Base: reg.RDI})
+	RET()
+
 	Generate()
 }

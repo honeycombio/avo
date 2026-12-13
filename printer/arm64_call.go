@@ -105,19 +105,20 @@ func liveRegisters(s reg.MaskSet, a reg.Allocation) []string {
 // favor of a twin by the twin's.
 func (p *arm64) callTarget(target string) string {
 	name, rest, ok := splitTarget(target)
-	if fn := p.defined[name]; ok && fn != nil {
-		return dot + p.names[fn.Name] + rest
+	if fn := p.defined[name]; ok && fn != nil && fn.IsInternal == !strings.HasPrefix(target, dot) {
+		return renamed(fn, p.names[fn.Name]).Symbol() + rest
 	}
 	return target
 }
 
-// splitTarget splits a symbol of this package into its name and what follows:
-// "(SB)", perhaps after an ABI or a zero offset. A file-local symbol is not
-// one, as avo's functions never are.
+// splitTarget splits a symbol into the name that avo has for such a function and
+// what follows: "(SB)", perhaps after an ABI or a zero offset. It must be of this
+// package, or be an internal function, which is local to the file.
 func splitTarget(target string) (name, rest string, ok bool) {
 	s, ok := strings.CutPrefix(target, dot)
 	if !ok {
-		return "", "", false
+		name, rest, ok = strings.Cut(target, "<>")
+		return name, rest, ok && (rest == "(SB)" || rest == "+0(SB)")
 	}
 	end := strings.IndexAny(s, "<+(")
 	if end < 0 {

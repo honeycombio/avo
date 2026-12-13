@@ -94,7 +94,9 @@ func VerifyMemOperands(i *ir.Instruction) error {
 func VerifyLocalPointers(f *ir.File) error {
 	leaf := map[string]bool{}
 	for _, fn := range f.Functions() {
-		leaf[symbolName(fn.Name)] = fn.Attributes.NOSPLIT() && !slices.ContainsFunc(fn.Instructions(), isCall)
+		name := symbolName(fn.Name)
+		other, shared := leaf[name] // by an internal function
+		leaf[name] = fn.Attributes.NOSPLIT() && !slices.ContainsFunc(fn.Instructions(), isCall) && (other || !shared)
 	}
 	for _, fn := range f.Functions() {
 		if fn.LocalSize == 0 || fn.NoLocalPointers {

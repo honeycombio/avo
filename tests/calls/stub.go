@@ -12,3 +12,6 @@ func CallGoPointer(p *uint64, how int)
 
 // CallGoNoLocals calls goCollect. avo adds a local to save the base pointer.
 func CallGoNoLocals()
+
+// CallInternal returns 3x + 1, with the help of an internal function.
+func CallInternal(x uint64) uint64

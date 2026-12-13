@@ -199,6 +199,9 @@ type Function struct {
 	Doc        []string
 	Signature  *gotypes.Signature
 	LocalSize  int
+
+	// IsInternal says that the function has no Go declaration, so that only
+	// assembly in the same file can use it. See Symbol.
 	IsInternal bool
 
 	// NoLocalPointers declares that the locals hold no pointers that the runtime
@@ -222,19 +225,24 @@ func (f *Function) section() {}
 // NewFunction builds an empty function of the given name.
 func NewFunction(name string) *Function {
 	return &Function{
-		Name:       name,
-		IsInternal: false,
-		Signature:  gotypes.NewSignatureVoid(),
+		Name:      name,
+		Signature: gotypes.NewSignatureVoid(),
 	}
 }
 
-// NewInternalFunction builds an empty internal function (not linked to any package) of the given name.
+// NewInternalFunction builds an empty function without a Go declaration.
 func NewInternalFunction(name string) *Function {
-	return &Function{
-		Name:       name,
-		IsInternal: true,
-		Signature:  gotypes.NewSignatureVoid(),
+	f := NewFunction(name)
+	f.IsInternal = true
+	return f
+}
+
+// Symbol returns the name of the function in assembly, without "(SB)".
+func (f *Function) Symbol() string {
+	if f.IsInternal {
+		return f.Name + "<>"
 	}
+	return "\u00b7" + f.Name
 }
 
 // AddPragma adds a pragma to this function.

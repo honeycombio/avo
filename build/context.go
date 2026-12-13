@@ -95,7 +95,12 @@ func (c *Context) Function(name string) {
 	c.file.AddSection(c.function)
 }
 
-// InternalFunction starts building a new internal function (not linked to any package) with the given name.
+// InternalFunction starts building a function without a Go declaration, which
+// only assembly in the same file can use. For a name f, its symbol is f<>(SB):
+//
+//	CALL(LabelRef("f<>(SB)"))
+//
+// It cannot have a signature. Arguments and results may be in registers.
 func (c *Context) InternalFunction(name string) {
 	c.function = ir.NewInternalFunction(name)
 	c.file.AddSection(c.function)
@@ -108,6 +113,10 @@ func (c *Context) Doc(lines ...string) {
 
 // Pragma adds a compiler directive to the currently active function.
 func (c *Context) Pragma(directive string, args ...string) {
+	if fn := c.activefunc(); fn.IsInternal {
+		c.adderror(fmt.Errorf("internal function %s has no declaration for the pragma %s", fn.Name, directive))
+		return
+	}
 	c.activefunc().AddPragma(directive, args...)
 }
 
@@ -118,16 +127,15 @@ func (c *Context) Attributes(a attr.Attribute) {
 
 // Signature sets the signature for the currently active function.
 func (c *Context) Signature(s *gotypes.Signature) {
+	if fn := c.activefunc(); fn.IsInternal {
+		c.adderror(fmt.Errorf("internal function %s cannot have a signature", fn.Name))
+		return
+	}
 	c.activefunc().SetSignature(s)
 }
 
 // SignatureExpr parses the signature expression and sets it as the active function's signature.
 func (c *Context) SignatureExpr(expr string) {
-	if c.activefunc().IsInternal {
-		e := fmt.Sprintf("cannot link SignatureExpr \"%s\" with InternalFunction \"%s\"", expr, c.activefunc().Name)
-		c.adderror(errors.New(e))
-		return
-	}
 	s, err := gotypes.ParseSignatureInPackage(c.types(), expr)
 	if err != nil {
 		c.adderror(err)

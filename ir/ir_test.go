@@ -24,17 +24,12 @@ func TestFunctionLabels(t *testing.T) {
 	}
 }
 
-func TestIsNotInternal(t *testing.T) {
-	f := NewFunction("isNotInternal")
-	if f.IsInternal {
-		t.Fatalf("expected f.IsInternal to be false, got %t", f.IsInternal)
+func TestFunctionSymbol(t *testing.T) {
+	if got := NewFunction("f").Symbol(); got != "·f" {
+		t.Errorf("function: got %q", got)
 	}
-}
-
-func TestIsInternal(t *testing.T) {
-	f := NewInternalFunction("isInternal")
-	if !f.IsInternal {
-		t.Fatalf("expected f.IsInternal to be true, got %t", f.IsInternal)
+	if got := NewInternalFunction("f").Symbol(); got != "f<>" {
+		t.Errorf("internal function: got %q", got)
 	}
 }
 
