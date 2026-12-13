@@ -699,7 +699,7 @@ var Instructions = []Instruction{
 				ISA: []string{"AES"},
 				Operands: []Operand{
 					{Type: "m128", Action: 0x1},
-					{Type: "xmm", Action: 0x2},
+					{Type: "xmm", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
@@ -707,7 +707,7 @@ var Instructions = []Instruction{
 				ISA: []string{"AES"},
 				Operands: []Operand{
 					{Type: "xmm", Action: 0x1},
-					{Type: "xmm", Action: 0x2},
+					{Type: "xmm", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
@@ -721,7 +721,7 @@ var Instructions = []Instruction{
 				ISA: []string{"AES"},
 				Operands: []Operand{
 					{Type: "m128", Action: 0x1},
-					{Type: "xmm", Action: 0x2},
+					{Type: "xmm", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
@@ -729,7 +729,7 @@ var Instructions = []Instruction{
 				ISA: []string{"AES"},
 				Operands: []Operand{
 					{Type: "xmm", Action: 0x1},
-					{Type: "xmm", Action: 0x2},
+					{Type: "xmm", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
@@ -3620,12 +3620,18 @@ var Instructions = []Instruction{
 					{Type: "r8", Action: 0x1},
 					{Type: "m8", Action: 0x3},
 				},
+				ImplicitOperands: []ImplicitOperand{
+					{Register: "al", Action: 0x3},
+				},
 				EncodingType: 0x2,
 			},
 			{
 				Operands: []Operand{
 					{Type: "r8", Action: 0x1},
 					{Type: "r8", Action: 0x3},
+				},
+				ImplicitOperands: []ImplicitOperand{
+					{Register: "al", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
@@ -3640,12 +3646,18 @@ var Instructions = []Instruction{
 					{Type: "r32", Action: 0x1},
 					{Type: "m32", Action: 0x3},
 				},
+				ImplicitOperands: []ImplicitOperand{
+					{Register: "eax", Action: 0x3},
+				},
 				EncodingType: 0x2,
 			},
 			{
 				Operands: []Operand{
 					{Type: "r32", Action: 0x1},
 					{Type: "r32", Action: 0x3},
+				},
+				ImplicitOperands: []ImplicitOperand{
+					{Register: "eax", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
@@ -3660,12 +3672,18 @@ var Instructions = []Instruction{
 					{Type: "r64", Action: 0x1},
 					{Type: "m64", Action: 0x3},
 				},
+				ImplicitOperands: []ImplicitOperand{
+					{Register: "rax", Action: 0x3},
+				},
 				EncodingType: 0x2,
 			},
 			{
 				Operands: []Operand{
 					{Type: "r64", Action: 0x1},
 					{Type: "r64", Action: 0x3},
+				},
+				ImplicitOperands: []ImplicitOperand{
+					{Register: "rax", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
@@ -3680,12 +3698,18 @@ var Instructions = []Instruction{
 					{Type: "r16", Action: 0x1},
 					{Type: "m16", Action: 0x3},
 				},
+				ImplicitOperands: []ImplicitOperand{
+					{Register: "ax", Action: 0x3},
+				},
 				EncodingType: 0x2,
 			},
 			{
 				Operands: []Operand{
 					{Type: "r16", Action: 0x1},
 					{Type: "r16", Action: 0x3},
+				},
+				ImplicitOperands: []ImplicitOperand{
+					{Register: "ax", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
@@ -11895,7 +11919,7 @@ var Instructions = []Instruction{
 				ISA: []string{"SSSE3"},
 				Operands: []Operand{
 					{Type: "m128", Action: 0x1},
-					{Type: "xmm", Action: 0x2},
+					{Type: "xmm", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
@@ -11903,7 +11927,7 @@ var Instructions = []Instruction{
 				ISA: []string{"SSSE3"},
 				Operands: []Operand{
 					{Type: "xmm", Action: 0x1},
-					{Type: "xmm", Action: 0x2},
+					{Type: "xmm", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
@@ -11917,7 +11941,7 @@ var Instructions = []Instruction{
 				ISA: []string{"SSSE3"},
 				Operands: []Operand{
 					{Type: "m128", Action: 0x1},
-					{Type: "xmm", Action: 0x2},
+					{Type: "xmm", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
@@ -11925,7 +11949,7 @@ var Instructions = []Instruction{
 				ISA: []string{"SSSE3"},
 				Operands: []Operand{
 					{Type: "xmm", Action: 0x1},
-					{Type: "xmm", Action: 0x2},
+					{Type: "xmm", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
@@ -11939,7 +11963,7 @@ var Instructions = []Instruction{
 				ISA: []string{"SSSE3"},
 				Operands: []Operand{
 					{Type: "m128", Action: 0x1},
-					{Type: "xmm", Action: 0x2},
+					{Type: "xmm", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
@@ -11947,7 +11971,7 @@ var Instructions = []Instruction{
 				ISA: []string{"SSSE3"},
 				Operands: []Operand{
 					{Type: "xmm", Action: 0x1},
-					{Type: "xmm", Action: 0x2},
+					{Type: "xmm", Action: 0x3},
 				},
 				EncodingType: 0x2,
 			},
