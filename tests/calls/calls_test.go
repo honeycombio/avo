@@ -45,6 +45,31 @@ func goIncrement(p *uint64, how int) {
 	*p++
 }
 
+func TestCallInternal(t *testing.T) {
+	if got := CallInternal(5); got != 16 {
+		t.Errorf("CallInternal(5) = %d; expect 16", got)
+	}
+}
+
+func TestAddOrTail(t *testing.T) {
+	for how := nothing; how <= grow; how++ {
+		for _, c := range []struct{ x, want uint64 }{{0, 7}, {1, 3}, {50, 101}} {
+			done := make(chan uint64)
+			go func() { done <- AddOrTail(c.x, how) }() // on a small stack
+			if got := <-done; got != c.want {
+				t.Errorf("AddOrTail(%d, %d) = %d; expect %d", c.x, how, got, c.want)
+			}
+		}
+	}
+}
+
+func TestTailInternal(t *testing.T) {
+	var got uint64
+	if TailInternal(&got, 5); got != 25 {
+		t.Errorf("got %d; expect 25", got)
+	}
+}
+
 func goCollect() {
 	disturb(collect)
 	disturb(grow)

@@ -650,7 +650,13 @@ func (p *arm64) skipped(name string, twins map[string]twinPair) bool {
 func (p *arm64) emittedNames(f *ir.File, twins map[string]twinPair) map[string]string {
 	names := make(map[string]string)
 	emitted := make(map[string]string)
+	internal := make(map[string]bool) // by logical name
 	for _, fn := range f.Functions() {
+		logical := logicalName(fn.Name)
+		if other, ok := internal[logical]; ok && other != fn.IsInternal {
+			panic(fmt.Sprintf("arm64: only one of the functions called %s is internal; rename it", logical))
+		}
+		internal[logical] = fn.IsInternal
 		t := twins[logicalName(fn.Name)]
 		name := arm64Name(fn.Name)
 		if t.isPair() {
@@ -691,6 +697,13 @@ func (p *arm64) emittedFunctions(f *ir.File, twins map[string]twinPair) map[stri
 	return defined
 }
 
+// renamed returns f with another name.
+func renamed(f *ir.Function, name string) *ir.Function {
+	r := *f
+	r.Name = name
+	return &r
+}
+
 // stubFunctions returns the functions that are emitted for f, with the names
 // they have on arm64.
 func (p *arm64) stubFunctions(f *ir.File) []*ir.Function {
@@ -699,9 +712,7 @@ func (p *arm64) stubFunctions(f *ir.File) []*ir.Function {
 	var fns []*ir.Function
 	for _, fn := range f.Functions() {
 		if !p.skipped(fn.Name, twins) {
-			renamed := *fn
-			renamed.Name = names[fn.Name]
-			fns = append(fns, &renamed)
+			fns = append(fns, renamed(fn, names[fn.Name]))
 		}
 	}
 	return fns
@@ -813,14 +824,14 @@ func (p *arm64) function(f *ir.Function, twins map[string]twinPair) {
 	}
 
 	p.NL()
-	p.Comment(f.Stub())
+	p.Comment(describe(f)...)
 	// The BMI2 requirement does not survive lowering (the ops become native arm64
 	// instructions), so do not carry a misleading "Requires: BMI2" over.
 	if len(f.ISA) > 0 && !isBMI2 {
 		p.Comment("Requires: " + strings.Join(f.ISA, ", "))
 	}
 	checkSingleLine("function name", name)
-	p.Printf("TEXT %s%s(SB)", dot, name)
+	p.Printf("TEXT %s(SB)", renamed(f, name).Symbol())
 	attributes := f.Attributes
 	if f.FrameBytes() > 0 {
 		attributes &^= attr.NOFRAME // which the arm64 assembler refuses with a frame
@@ -1661,6 +1672,10 @@ func (p *arm64) lowerPrefetch(op string, src operand.Op) {
 // bit-field ops, multiplication, and comparisons.
 func (p *arm64) lower(i *ir.Instruction, flags, subwordEqNeSafe bool) {
 	ops := i.Operands
+	if i.IsTailCall() {
+		p.emitf("RET %s", p.callTarget(i.SymbolTarget()))
+		return
+	}
 	if i.Opcode == "RET" {
 		p.emitf("RET")
 		return
@@ -3931,7 +3946,7 @@ func isFullGP(op operand.Op) bool {
 // including through a memory operand's base or index and through implicit
 // operands. The callee of a CALL may read any.
 func readsFamily(ins *ir.Instruction, family int) bool {
-	if ins.Opcode == "CALL" {
+	if readByOthers(ins) {
 		return true
 	}
 	for _, r := range ins.InputRegisters() {

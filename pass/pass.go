@@ -12,6 +12,7 @@ import (
 // may be printed to Go assembly.
 var Compile = Concat(
 	Verify,
+	FunctionPass(TailCalls),
 	FunctionPass(PruneJumpToFollowingLabel),
 	FunctionPass(PruneDanglingLabels),
 	FunctionPass(VerifyNoLabelOnPCALIGN),

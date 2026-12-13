@@ -3,6 +3,7 @@
 
 //go:build arm64
 
+#include "textflag.h"
 #include "funcdata.h"
 
 // func CallGo(x uint64, how int) uint64
@@ -39,4 +40,48 @@ TEXT ·CallGoNoLocals(SB), $8
 	NO_LOCAL_POINTERS
 	CALL ·goCollect(SB)
 	MOVD $0, R4
+	RET
+
+// func CallInternal(x uint64) uint64
+TEXT ·CallInternal(SB), NOSPLIT, $8-16
+	MOVD x+0(FP), R0
+	ADD  $8, RSP, R6
+	CALL triple<>(SB)
+	MOVD 8(RSP), R0
+	ADD  $1, R0, R0
+	MOVD R0, ret+8(FP)
+	RET
+
+// func AddOrTail(x uint64, how int) uint64
+TEXT ·AddOrTail(SB), $64-24
+	MOVD x+0(FP), R0
+	TST  R0, R0
+	BNE  tail
+	MOVD $0x00000007, R0
+	MOVD R0, ret+16(FP)
+	RET
+
+tail:
+	ADD  R0, R0, R0
+	MOVD R0, 8(RSP)
+	MOVD 8(RSP), R4
+	MOVD R4, x+0(FP)
+	RET  ·goAdd(SB)
+
+// func TailInternal(p *uint64, x uint64)
+TEXT ·TailInternal(SB), NOSPLIT, $0-16
+	MOVD x+8(FP), R0
+	ADD  R0<<2, R0, R0
+	MOVD p+0(FP), R6
+	RET  storeResult<>(SB)
+
+// storeResult stores AX at (DI).
+TEXT storeResult<>(SB), NOSPLIT, $0
+	MOVD R0, (R6)
+	RET
+
+// triple stores 3 * AX at (DI).
+TEXT triple<>(SB), NOSPLIT, $0
+	ADD  R0<<1, R0, R0
+	MOVD R0, (R6)
 	RET

@@ -187,6 +187,18 @@ func Dereference(ptr gotypes.Component) gotypes.Component { return ctx.Dereferen
 // Function starts building a new function with the given name.
 func Function(name string) { ctx.Function(name) }
 
+// InternalFunction starts building a function without a Go declaration, which
+// only assembly in the same file can use. For a name f, its symbol is f<>(SB):
+//
+//	CALL(LabelRef("f<>(SB)"))
+//
+// It cannot have a signature. Arguments and results may be in physical registers
+// other than BP. avo keeps virtual registers out of those that the function uses,
+// or that a caller has set, but may give them any other. So unless an internal
+// function has no virtual registers, its callers should expect it to overwrite
+// all. For arm64, results have to be in memory.
+func InternalFunction(name string) { ctx.InternalFunction(name) }
+
 // Doc adds documentation comment lines to the currently active function.
 func Doc(lines ...string) { ctx.Doc(lines...) }
 

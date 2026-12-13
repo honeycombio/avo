@@ -508,7 +508,7 @@ type famEffects struct {
 // the conservative reading. A CALL may read any register and overwrites all.
 func familyEffects(ins *ir.Instruction) famEffects {
 	var e famEffects
-	if ins.Opcode == "CALL" {
+	if readByOthers(ins) {
 		all := uint16(1<<numFamilies-1) &^ (1 << reg.RSP.PhysicalIndex())
 		return famEffects{uses: all, defs: all, implicit: all}
 	}

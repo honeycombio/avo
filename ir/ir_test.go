@@ -24,6 +24,15 @@ func TestFunctionLabels(t *testing.T) {
 	}
 }
 
+func TestFunctionSymbol(t *testing.T) {
+	if got := NewFunction("f").Symbol(); got != "·f" {
+		t.Errorf("function: got %q", got)
+	}
+	if got := NewInternalFunction("f").Symbol(); got != "f<>" {
+		t.Errorf("internal function: got %q", got)
+	}
+}
+
 func TestInputRegisters(t *testing.T) {
 	cases := []struct {
 		Name   string

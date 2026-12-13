@@ -193,6 +193,8 @@ func Liveness(fn *ir.Function) error {
 		}
 	}
 
+	passRegisters(fn)
+
 	return nil
 }
 
@@ -256,8 +258,9 @@ func AllocateRegisters(fn *ir.Function) error {
 	}
 
 	// Record register interferences.
+	passed := passedAfter(fn)
 	for _, i := range fn.Instructions() {
-		separateOutputs(i, as)
+		separateOutputs(i, passed[i], as)
 		separateUndefined(i, as)
 		separateHighBytes(i, as)
 		if i.Native != nil {
@@ -287,14 +290,15 @@ func AllocateRegisters(fn *ir.Function) error {
 }
 
 // separateOutputs records that the registers that i writes interfere with the
-// others that are live after it.
-func separateOutputs(i *ir.Instruction, as map[reg.Kind]*Allocator) {
+// others that are live after it, or passed to another function.
+func separateOutputs(i *ir.Instruction, passed reg.MaskSet, as map[reg.Kind]*Allocator) {
 	for _, d := range i.OutputRegisters() {
 		if v, ok := d.(reg.Vec); ok && i.Native != nil {
 			d = v.AsZ() // the text may clear the rest, or not
 		}
 		k := d.Kind()
 		out := i.LiveOut.OfKind(k)
+		out.Update(passed.OfKind(k))
 		out.DiscardRegister(d)
 		as[k].AddInterferenceSet(d, out)
 	}

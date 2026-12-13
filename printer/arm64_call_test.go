@@ -277,3 +277,73 @@ func TestARM64CallRegisters(t *testing.T) {
 		}
 	}
 }
+
+func TestARM64TailCall(t *testing.T) {
+	ctx := build.NewContext()
+	ctx.Function("f")
+	slot := ctx.AllocLocal(8)
+	ctx.MOVQ(operand.Mem{Base: reg.RDI}, reg.RCX) // which g may read
+	ctx.MOVQ(reg.RCX, slot)
+	ctx.MOVQ(slot, reg.RAX)
+	ctx.JMP(operand.LabelRef("·g_bmi2(SB)"))
+	ctx.Function("g_amd64")
+	ctx.RET()
+	ctx.Function("g_bmi2")
+	ctx.RET()
+	cfg := printer.NewGoRunConfig()
+	cfg.ARM64PromoteStackSlots = true
+	out, err := printCompiledARM64(t, ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectLines(t, out, []string{"MOVD (R6), R1", ", R0", "RET ·g_arm64(SB)"}, nil)
+
+	for _, c := range []struct{ target, err string }{
+		{"·g+8(SB)", "arm64: f: RET ·g+8(SB): the target must be the start of a function"},
+		{"·g<ABIInternal>(SB)", "arm64: f: RET ·g<ABIInternal>(SB): ABIInternal passes arguments in registers"},
+	} {
+		ctx := build.NewContext()
+		ctx.Function("f")
+		ctx.JMP(operand.LabelRef(c.target))
+		_, err := printCompiledARM64(t, ctx, cfg)
+		if err == nil || !strings.Contains(err.Error(), c.err) {
+			t.Errorf("%s: got error %v; expect %q", c.target, err, c.err)
+		}
+	}
+}
+
+// TestARM64InternalResult checks that a move which nothing in an internal function
+// needs is kept, as the result may be in that register.
+func TestARM64InternalResult(t *testing.T) {
+	cfg := printer.NewGoRunConfig()
+	cfg.ARM64PromoteStackSlots = true
+	for _, c := range []struct {
+		name   string
+		start  func(*build.Context, string)
+		reject []string
+	}{
+		{"Internal", (*build.Context).InternalFunction, nil},
+		{"Other", (*build.Context).Function, []string{", R0\n"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := build.NewContext()
+			c.start(ctx, "f")
+			slot := ctx.AllocLocal(8)
+			ctx.MOVQ(reg.R8, slot)
+			ctx.ADDQ(reg.RBX, slot)
+			ctx.MOVQ(slot, reg.RAX)
+			ctx.MOVQ(reg.RAX, reg.RDX)
+			ctx.ADDQ(reg.RBX, reg.RDX)
+			ctx.RET()
+			out, err := printCompiledARM64(t, ctx, cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want []string
+			if c.reject == nil {
+				want = []string{", R0\n"}
+			}
+			expectLines(t, out, want, c.reject)
+		})
+	}
+}

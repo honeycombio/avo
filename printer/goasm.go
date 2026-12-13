@@ -66,9 +66,21 @@ func (p *goasm) includes(paths []string) {
 	}
 }
 
+// describe returns the comment for a function: its declaration, or if it has none,
+// the documentation that would be there.
+func describe(f *ir.Function) []string {
+	if !f.IsInternal {
+		return []string{f.Stub()}
+	}
+	if len(f.Doc) == 0 {
+		return []string{f.Name + " is an internal function."}
+	}
+	return f.Doc
+}
+
 func (p *goasm) function(f *ir.Function) {
 	p.NL()
-	p.Comment(f.Stub())
+	p.Comment(describe(f)...)
 
 	if len(f.ISA) > 0 {
 		p.Comment("Requires: " + strings.Join(f.ISA, ", "))
@@ -88,7 +100,7 @@ func (p *goasm) function(f *ir.Function) {
 	//			}
 	//		}
 	//
-	p.Printf("TEXT %s%s(SB)", dot, f.Name)
+	p.Printf("TEXT %s(SB)", f.Symbol())
 	if f.Attributes != 0 {
 		p.Printf(", %s", f.Attributes.Asm())
 	}
