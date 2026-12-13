@@ -283,6 +283,38 @@ func TestEnsureBasePointerCalleeSavedWithFrame(t *testing.T) {
 	}
 }
 
+// TestEnsureBasePointerCalleeSavedCall checks that only locals that the pass
+// added itself are declared to hold no pointers.
+func TestEnsureBasePointerCalleeSavedCall(t *testing.T) {
+	cases := []struct {
+		Name   string
+		Locals int
+		Call   bool
+		Expect bool
+	}{
+		{"AddedLocals", 0, true, true},
+		{"AddedLocalsNoCall", 0, false, false},
+		{"AuthorLocals", 8, true, false},
+	}
+	for _, c := range cases {
+		t.Run(c.Name, func(t *testing.T) {
+			ctx := build.NewContext()
+			ctx.Function("clobber")
+			if c.Locals > 0 {
+				ctx.AllocLocal(c.Locals)
+			}
+			ctx.XORQ(reg.RBP, reg.RBP)
+			if c.Call {
+				ctx.CALL(operand.LabelRef("·callee(SB)"))
+			}
+			fn := BuildFunction(t, ctx, pass.EnsureBasePointerCalleeSaved)
+			if fn.NoLocalPointers != c.Expect {
+				t.Errorf("NoLocalPointers is %v; expect %v", fn.NoLocalPointers, c.Expect)
+			}
+		})
+	}
+}
+
 func TestEnsureBasePointerCalleeSavedNOFRAME(t *testing.T) {
 	// Construct a NOFRAME function that writes to base pointer.
 	ctx := build.NewContext()

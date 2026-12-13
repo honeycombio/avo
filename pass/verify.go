@@ -59,7 +59,7 @@ func VerifyCalls(fn *ir.Function) error {
 			}
 		}
 		if n > 0 {
-			return fmt.Errorf("function %s: CALL %s: %d virtual register(s) hold values needed after the call, which may overwrite them; save them to memory from AllocLocal before it and load them after", fn.Name, i.Operands[0].Asm(), n)
+			return fmt.Errorf("function %s: CALL %s: %d virtual register(s) hold values needed after the call, which may overwrite them; save them to memory from AllocLocal before it and load them after (see also NoLocalPointers)", fn.Name, i.Operands[0].Asm(), n)
 		}
 	}
 	return nil

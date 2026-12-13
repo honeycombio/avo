@@ -207,6 +207,23 @@ func Implement(name string) { ctx.Implement(name) }
 // Returns a reference to the base pointer for the newly allocated region.
 func AllocLocal(size int) operand.Mem { return ctx.AllocLocal(size) }
 
+// NoLocalPointers declares that the memory from AllocLocal in the currently
+// active function holds no pointers that the runtime has to know about, like
+// NO_LOCAL_POINTERS in Go assembly.
+//
+// A function that has such memory and uses CALL needs it. Otherwise the program
+// crashes with "missing stackmap" if the stack grows or the garbage collector
+// runs during the call. Only if all that is called is assembly marked NOSPLIT,
+// that cannot happen.
+//
+// It is a promise that only the author can make. During the call, the garbage
+// collector does not see a pointer in that memory, so something else has to keep
+// what it points to alive, such as an argument of the function. And if the stack
+// moves, a pointer into it is not updated. So load pointers from the arguments
+// again after the call. The arguments of a Go function that is called are no
+// problem: the runtime knows from its declaration which are pointers.
+func NoLocalPointers() { ctx.NoLocalPointers() }
+
 // Label adds a label to the active function.
 func Label(name string) { ctx.Label(name) }
 
