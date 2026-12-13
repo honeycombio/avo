@@ -67,5 +67,38 @@ func main() {
 
 	Store(bits, ReturnIndex(0))
 	RET()
+
+	// The moves in these are from a register to itself after allocation, and
+	// needed, as the instruction after depends on the upper half.
+	moveAndRun("MoveThenMOVD", func(_, y GPVirtual) { viaVector(MOVD, y) })
+	moveAndRun("MoveThenMOVQ", func(_, y GPVirtual) { viaVector(MOVQ, y) })
+	moveAndRun("MoveThenBSFL", func(src, y GPVirtual) { BSFL(src.As32(), y.As32()) })
+	moveAndRun("MoveThenBSRL", func(src, y GPVirtual) { BSRL(src.As32(), y.As32()) })
+	moveAndRun("MoveThenCMPXCHGL", func(src, y GPVirtual) { CMPXCHGL(src.As32(), y.As32()) })
+	moveAndRun("MoveThenNative", func(_, y GPVirtual) {
+		AMD64("MOVQ %0, %1", []Op{y.As32()}, []Op{y})
+	})
 	Generate()
+}
+
+// moveAndRun generates a function that zero-extends the lower half of x with a
+// move, and returns it after f, which should leave it alone if src is zero.
+func moveAndRun(name string, f func(src, y GPVirtual)) {
+	TEXT(name, NOSPLIT, "func(x, src uint64) uint64")
+	Doc(name + " returns the lower half of x, if src is zero and that half is not.")
+	XORL(EAX, EAX) // for CMPXCHGL, whose comparison fails
+	src := Load(Param("src"), GP64()).(GPVirtual)
+	x := Load(Param("x"), GP64()).(GPVirtual)
+	y := GP64()
+	MOVL(x.As32(), y.As32())
+	f(src, y)
+	Store(y, ReturnIndex(0))
+	RET()
+}
+
+// viaVector moves the 32-bit y to a vector register and 64 bits of that back.
+func viaVector(move func(_, _ Op), y GPVirtual) {
+	v := XMM()
+	move(y.As32(), v)
+	MOVQ(v, y)
 }

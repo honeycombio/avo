@@ -315,3 +315,67 @@ TEXT ·UpperHalves(SB), NOSPLIT, $0-24
 	ORQ     BX, DX
 	MOVQ    DX, ret+16(FP)
 	RET
+
+// func MoveThenMOVD(x uint64, src uint64) uint64
+// Requires: SSE2
+TEXT ·MoveThenMOVD(SB), NOSPLIT, $0-24
+	XORL AX, AX
+	MOVQ src+8(FP), AX
+	MOVQ x+0(FP), AX
+	MOVL AX, AX
+	MOVD AX, X0
+	MOVQ X0, AX
+	MOVQ AX, ret+16(FP)
+	RET
+
+// func MoveThenMOVQ(x uint64, src uint64) uint64
+// Requires: SSE2
+TEXT ·MoveThenMOVQ(SB), NOSPLIT, $0-24
+	XORL AX, AX
+	MOVQ src+8(FP), AX
+	MOVQ x+0(FP), AX
+	MOVL AX, AX
+	MOVQ AX, X0
+	MOVQ X0, AX
+	MOVQ AX, ret+16(FP)
+	RET
+
+// func MoveThenBSFL(x uint64, src uint64) uint64
+TEXT ·MoveThenBSFL(SB), NOSPLIT, $0-24
+	XORL AX, AX
+	MOVQ src+8(FP), AX
+	MOVQ x+0(FP), CX
+	MOVL CX, CX
+	BSFL AX, CX
+	MOVQ CX, ret+16(FP)
+	RET
+
+// func MoveThenBSRL(x uint64, src uint64) uint64
+TEXT ·MoveThenBSRL(SB), NOSPLIT, $0-24
+	XORL AX, AX
+	MOVQ src+8(FP), AX
+	MOVQ x+0(FP), CX
+	MOVL CX, CX
+	BSRL AX, CX
+	MOVQ CX, ret+16(FP)
+	RET
+
+// func MoveThenCMPXCHGL(x uint64, src uint64) uint64
+TEXT ·MoveThenCMPXCHGL(SB), NOSPLIT, $0-24
+	XORL     AX, AX
+	MOVQ     src+8(FP), CX
+	MOVQ     x+0(FP), DX
+	MOVL     DX, DX
+	CMPXCHGL CX, DX
+	MOVQ     DX, ret+16(FP)
+	RET
+
+// func MoveThenNative(x uint64, src uint64) uint64
+TEXT ·MoveThenNative(SB), NOSPLIT, $0-24
+	XORL AX, AX
+	MOVQ src+8(FP), AX
+	MOVQ x+0(FP), AX
+	MOVL AX, AX
+	MOVQ AX, AX
+	MOVQ AX, ret+16(FP)
+	RET

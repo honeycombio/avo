@@ -21,3 +21,20 @@ func TestUpperHalves(t *testing.T) {
 		}
 	}
 }
+
+// TestMovesKept checks that a move that clears the upper half of a register remains
+// if the instruction that follows depends on that half.
+func TestMovesKept(t *testing.T) {
+	for name, f := range map[string]func(x, src uint64) uint64{
+		"MOVD":     MoveThenMOVD,
+		"MOVQ":     MoveThenMOVQ,
+		"BSFL":     MoveThenBSFL,
+		"BSRL":     MoveThenBSRL,
+		"CMPXCHGL": MoveThenCMPXCHGL,
+		"native":   MoveThenNative,
+	} {
+		if got, want := f(0x1111111122222222, 0), uint64(0x22222222); got != want {
+			t.Errorf("%s: got %#x; expect %#x", name, got, want)
+		}
+	}
+}

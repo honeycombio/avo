@@ -46,6 +46,28 @@ func ZeroExtendVectorOutputs(i *ir.Instruction) error {
 	return nil
 }
 
+// WidenInputs corrects the inputs of instructions whose result may depend on the
+// upper half of a 32-bit general-purpose register operand. Without it, a move that
+// clears that half looks unnecessary (see PruneZeroExtendingSelfMoves).
+//
+// Go's assembler moves 64 bits from a general-purpose to a vector register, unless
+// the instruction is MOVL. The others may leave their destination as it was, rather
+// than clear its upper half: if the source is zero, or if the comparison fails. And
+// the text of a native instruction names all of the register.
+func WidenInputs(i *ir.Instruction) error {
+	switch i.Opcode {
+	case "MOVD", "MOVQ", "MOVDQ2Q", "BSFL", "BSRL", "CMPXCHGL", ir.NativeOpcode:
+	default:
+		return nil
+	}
+	for j, op := range i.Inputs {
+		if r, ok := op.(reg.GP); ok && operand.IsR32(op) {
+			i.Inputs[j] = r.As64()
+		}
+	}
+	return nil
+}
+
 // definedness computes the registers that may have been written before each
 // instruction.
 func definedness(fn *ir.Function) error {
@@ -237,6 +259,7 @@ func AllocateRegisters(fn *ir.Function) error {
 	for _, i := range fn.Instructions() {
 		separateOutputs(i, as)
 		separateUndefined(i, as)
+		separateHighBytes(i, as)
 		if i.Native != nil {
 			separateOperands(i, as)
 		}
