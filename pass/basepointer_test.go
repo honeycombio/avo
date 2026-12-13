@@ -77,6 +77,10 @@ func TestVerifyBasePointer(t *testing.T) {
 			ctx.XORQ(reg.RBP, reg.RBP)
 			call(ctx, "·callsCallsOther")
 		}, true},
+		{"InFileJumpsToOther", func(ctx *build.Context) {
+			ctx.XORQ(reg.RBP, reg.RBP)
+			call(ctx, "·jumpsToOther")
+		}, true},
 		{"SameNameElsewhere", func(ctx *build.Context) {
 			ctx.XORQ(reg.RBP, reg.RBP)
 			call(ctx, "runtime·leaf")
@@ -106,11 +110,13 @@ func TestVerifyBasePointer(t *testing.T) {
 				}
 				ctx.RET()
 			}
+			ctx.Function("jumpsToOther")
+			ctx.JMP(operand.LabelRef("·other(SB)"))
 			f, err := ctx.Result()
 			if err != nil {
 				t.Fatal(err)
 			}
-			p := pass.Concat(pass.FunctionPass(pass.LabelTarget), pass.FunctionPass(pass.CFG))
+			p := pass.Concat(pass.FunctionPass(pass.TailCalls), pass.FunctionPass(pass.LabelTarget), pass.FunctionPass(pass.CFG))
 			if err := p.Execute(f); err != nil {
 				t.Fatal(err)
 			}

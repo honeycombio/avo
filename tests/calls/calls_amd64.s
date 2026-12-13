@@ -46,6 +46,34 @@ TEXT ·CallInternal(SB), NOSPLIT, $8-16
 	MOVQ AX, ret+8(FP)
 	RET
 
+// func AddOrTail(x uint64, how int) uint64
+TEXT ·AddOrTail(SB), $64-24
+	MOVQ  x+0(FP), AX
+	TESTQ AX, AX
+	JNE   tail
+	MOVQ  $0x00000007, AX
+	MOVQ  AX, ret+16(FP)
+	RET
+
+tail:
+	ADDQ AX, AX
+	MOVQ AX, (SP)
+	MOVQ (SP), BP
+	MOVQ BP, x+0(FP)
+	RET  ·goAdd(SB)
+
+// func TailInternal(p *uint64, x uint64)
+TEXT ·TailInternal(SB), NOSPLIT, $0-16
+	MOVQ x+8(FP), AX
+	LEAQ (AX)(AX*4), AX
+	MOVQ p+0(FP), DI
+	RET  storeResult<>(SB)
+
+// storeResult stores AX at (DI).
+TEXT storeResult<>(SB), NOSPLIT, $0
+	MOVQ AX, (DI)
+	RET
+
 // triple stores 3 * AX at (DI).
 TEXT triple<>(SB), NOSPLIT, $0
 	LEAQ (AX)(AX*2), AX

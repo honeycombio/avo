@@ -100,7 +100,11 @@ func (c *Context) Function(name string) {
 //
 //	CALL(LabelRef("f<>(SB)"))
 //
-// It cannot have a signature. Arguments and results may be in registers.
+// It cannot have a signature. Arguments and results may be in physical registers
+// other than BP. avo keeps virtual registers out of those that the function uses,
+// or that a caller has set, but may give them any other. So unless an internal
+// function has no virtual registers, its callers should expect it to overwrite
+// all. For arm64, results have to be in memory.
 func (c *Context) InternalFunction(name string) {
 	c.function = ir.NewInternalFunction(name)
 	c.file.AddSection(c.function)

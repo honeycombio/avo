@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/honeycombio/avo/ir"
-	"github.com/honeycombio/avo/operand"
 	"github.com/honeycombio/avo/reg"
 )
 
@@ -31,28 +30,54 @@ import (
 // all (readsFamily, familyEffects): each holds at the call what the x86 program
 // left in it, under the name armReg gives it.
 
+// A tail call, RET to a function, is the same on both architectures: it restores
+// the link register if it was saved, releases the frame and jumps. The arguments
+// are those of the caller, where the function already has them. It reads all
+// registers as well, for the same reason.
+
+// The same goes for the return of an internal function, which may have results in
+// registers. A call that avo prints cannot use them, but one written as a native
+// instruction can, as can a function that gets them as arguments.
+
+// readByOthers reports whether ins passes control to another function that may
+// read any register.
+func readByOthers(ins *ir.Instruction) bool {
+	return ins.Opcode == "CALL" || ins.IsTailCall() || len(ins.Passed) > 0
+}
+
 // checkCalls reports whether the calls in f, if any, can be lowered.
 func checkCalls(f *ir.Function) error {
 	for _, i := range f.Instructions() {
-		if i.Opcode != "CALL" {
+		if i.Opcode != "CALL" && !i.IsTailCall() {
 			continue
 		}
-		if err := checkCall(f, i); err != nil {
-			return fmt.Errorf("arm64: %s: CALL %s: %w", f.Name, i.Operands[0].Asm(), err)
+		err := checkTarget(i.SymbolTarget())
+		if err == nil && i.Opcode == "CALL" {
+			err = checkCall(f, i)
+		}
+		if err != nil {
+			return fmt.Errorf("arm64: %s: %s %s: %w", f.Name, i.Opcode, i.Operands[0].Asm(), err)
 		}
 	}
 	return nil
 }
 
-func checkCall(f *ir.Function, i *ir.Instruction) error {
-	target, ok := i.Operands[0].(operand.LabelRef)
+// checkTarget reports whether a call can be to target.
+func checkTarget(target string) error {
 	switch {
-	case !ok || !strings.HasSuffix(string(target), "(SB)"):
+	case target == "":
 		return errors.New("the target must be a function symbol, as in runtime·memmove(SB)")
-	case !atEntry(string(target)):
+	case !atEntry(target):
 		return errors.New("the target must be the start of a function, as offsets into one differ between architectures")
-	case strings.Contains(string(target), "<ABIInternal>"):
+	case strings.Contains(target, "<ABIInternal>"):
 		return errors.New("ABIInternal passes arguments in registers, which differ between architectures")
+	}
+	checkSingleLine("call target", target)
+	return nil
+}
+
+func checkCall(f *ir.Function, i *ir.Instruction) error {
+	switch {
 	case f.Attributes.NOFRAME():
 		return errors.New("a NOFRAME function does not save the link register, so it could not return")
 	case i.LiveOut == nil:
@@ -225,7 +250,6 @@ func callCost(g cfg, d int, depth []int) int {
 
 // lowerCall emits a call with its saves and reloads.
 func (p *arm64) lowerCall(target string, s callSpill) {
-	checkSingleLine("call target", target)
 	for _, d := range s.save {
 		p.emitf("MOVD %s, %d(RSP)", p.slotReg[d], d+pseudoSPLocalOffset)
 	}

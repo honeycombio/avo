@@ -15,3 +15,9 @@ func CallGoNoLocals()
 
 // CallInternal returns 3x + 1, with the help of an internal function.
 func CallInternal(x uint64) uint64
+
+// AddOrTail returns goAdd(2x, how), or 7 if x is zero. It has locals and overwrites the base pointer before it jumps to goAdd.
+func AddOrTail(x uint64, how int) uint64
+
+// TailInternal sets *p to 5x. It jumps to an internal function that does so.
+func TailInternal(p *uint64, x uint64)

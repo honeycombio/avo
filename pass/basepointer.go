@@ -77,7 +77,7 @@ func callsWithinFile(f *ir.File) map[string]bool {
 		for _, fn := range f.Functions() {
 			name := symbolName(fn.Name)
 			leaves := slices.ContainsFunc(fn.Instructions(), func(i *ir.Instruction) bool {
-				return isCall(i) && !internal[callee(i)]
+				return callsOrJumps(i) && !internal[callee(i)]
 			})
 			if leaves && internal[name] {
 				delete(internal, name)
@@ -90,7 +90,11 @@ func callsWithinFile(f *ir.File) map[string]bool {
 
 func isCall(i *ir.Instruction) bool { return i.Opcode == "CALL" }
 
-// callee returns the name of the function that a CALL is to, or an empty string
+// callsOrJumps reports whether i runs another function, after which that returns
+// here or to the caller.
+func callsOrJumps(i *ir.Instruction) bool { return isCall(i) || i.IsTailCall() }
+
+// callee returns the name of the function that a call or jump is to, or an empty string
 // if it is not to the start of a symbol.
 func callee(i *ir.Instruction) string {
 	target, ok := i.Operands[0].(operand.LabelRef)

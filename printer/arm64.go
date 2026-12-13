@@ -1672,6 +1672,10 @@ func (p *arm64) lowerPrefetch(op string, src operand.Op) {
 // bit-field ops, multiplication, and comparisons.
 func (p *arm64) lower(i *ir.Instruction, flags, subwordEqNeSafe bool) {
 	ops := i.Operands
+	if i.IsTailCall() {
+		p.emitf("RET %s", p.callTarget(i.SymbolTarget()))
+		return
+	}
 	if i.Opcode == "RET" {
 		p.emitf("RET")
 		return
@@ -3942,7 +3946,7 @@ func isFullGP(op operand.Op) bool {
 // including through a memory operand's base or index and through implicit
 // operands. The callee of a CALL may read any.
 func readsFamily(ins *ir.Instruction, family int) bool {
-	if ins.Opcode == "CALL" {
+	if readByOthers(ins) {
 		return true
 	}
 	for _, r := range ins.InputRegisters() {

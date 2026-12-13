@@ -79,6 +79,11 @@ type Instruction struct {
 	// this instruction executes. Doesn't consider physical registers that may
 	// have been set before function entry.
 	Defined reg.MaskSet
+
+	// Passed is the set of physical registers whose values another function may
+	// read, if this instruction calls, jumps to or returns to one. avo cannot
+	// know which of them it does read.
+	Passed reg.MaskSet
 }
 
 func (i *Instruction) node() {}
@@ -95,6 +100,22 @@ func (i *Instruction) OpcodeWithSuffixes() string {
 // IsUnconditionalBranch reports whether i is an unconditional branch.
 func (i Instruction) IsUnconditionalBranch() bool {
 	return i.IsBranch && !i.IsConditional
+}
+
+// IsTailCall reports whether i returns by jumping to another function.
+func (i Instruction) IsTailCall() bool {
+	return i.IsTerminal && i.SymbolTarget() != ""
+}
+
+// SymbolTarget returns the target of a jump or call if it is a symbol, such as
+// "·f(SB)", rather than a label or address. Otherwise it returns "".
+func (i Instruction) SymbolTarget() string {
+	if len(i.Operands) == 1 {
+		if ref, ok := i.Operands[0].(operand.LabelRef); ok && strings.HasSuffix(string(ref), "(SB)") {
+			return string(ref)
+		}
+	}
+	return ""
 }
 
 // TargetLabel returns the label referenced by this instruction. Returns nil if

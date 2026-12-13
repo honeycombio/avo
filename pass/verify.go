@@ -96,7 +96,7 @@ func VerifyLocalPointers(f *ir.File) error {
 	for _, fn := range f.Functions() {
 		name := symbolName(fn.Name)
 		other, shared := leaf[name] // by an internal function
-		leaf[name] = fn.Attributes.NOSPLIT() && !slices.ContainsFunc(fn.Instructions(), isCall) && (other || !shared)
+		leaf[name] = fn.Attributes.NOSPLIT() && !slices.ContainsFunc(fn.Instructions(), callsOrJumps) && (other || !shared)
 	}
 	for _, fn := range f.Functions() {
 		if fn.LocalSize == 0 || fn.NoLocalPointers {
