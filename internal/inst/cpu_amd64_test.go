@@ -30,7 +30,7 @@ func TestActionsOnCPU(t *testing.T) {
 	var stubs bytes.Buffer
 	n := 0
 	for _, i := range inst.Instructions {
-		if !cpuTestable(i.Opcode) {
+		if !test.Repeatable(i.Opcode) {
 			continue
 		}
 		for _, f := range i.Forms {
@@ -75,47 +75,6 @@ func TestActionsOnCPU(t *testing.T) {
 	}
 }
 
-// cpuTestable reports whether an instruction can run in the test: it has to
-// return, with the same results every time, and only use the memory it is given.
-func cpuTestable(opcode string) bool {
-	if slices.Contains([]string{"XGETBV", "XLAT", "CALL", "LEAVEQ", "LEAVEW", "ADJSP", "LDMXCSR", "VLDMXCSR", "STMXCSR", "VSTMXCSR", "CPUID", "SYSCALL", "PCALIGN"}, opcode) {
-		return false
-	}
-	for _, prefix := range []string{
-		"J", "RET", "PUSH", "POP", "INT", "UD", "HLT", "CLD", "STD", "PAUSE", // control flow and processor state
-		"RDRAND", "RDSEED", "RDTSC", "MONITOR", "MWAIT", "XABORT", "XBEGIN", "XEND", "XTEST",
-		"DIV", "IDIV", // may fault
-		"VZERO",                                                         // clears registers whether or not they are in use
-		"BT", "MASKMOV", "VMASKMOV", "VPMASKMOV", "VGATHER", "VPGATHER", // may access other memory
-	} {
-		if strings.HasPrefix(opcode, prefix) {
-			return false
-		}
-	}
-	return true
-}
-
-// cpuISA is whether the CPU supports each instruction set that can be told.
-var cpuISA = map[string]bool{
-	"ADX":       cpu.X86.HasADX,
-	"AES":       cpu.X86.HasAES,
-	"AVX":       cpu.X86.HasAVX,
-	"AVX2":      cpu.X86.HasAVX2,
-	"BMI":       cpu.X86.HasBMI1,
-	"BMI2":      cpu.X86.HasBMI2,
-	"CMOV":      true,
-	"FMA3":      cpu.X86.HasFMA,
-	"MMX+":      true,
-	"PCLMULQDQ": cpu.X86.HasPCLMULQDQ,
-	"POPCNT":    cpu.X86.HasPOPCNT,
-	"SSE":       true,
-	"SSE2":      true,
-	"SSE3":      cpu.X86.HasSSE3,
-	"SSE4.1":    cpu.X86.HasSSE41,
-	"SSE4.2":    cpu.X86.HasSSE42,
-	"SSSE3":     cpu.X86.HasSSSE3,
-}
-
 // cpuState is the bits of the registers that a form reads or writes.
 type cpuState struct {
 	gp [14]uint64
@@ -136,10 +95,8 @@ type cpuForm struct {
 }
 
 func newCPUForm(opcode string, f inst.Form) (*cpuForm, bool) {
-	for _, isa := range f.ISA {
-		if !cpuISA[isa] {
-			return nil, false
-		}
+	if !test.CPUSupports(f.ISA) {
+		return nil, false
 	}
 	c := &cpuForm{}
 	gp := []string{"BX", "SI", "DI", "R8", "R9"}
