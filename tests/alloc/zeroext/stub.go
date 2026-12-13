@@ -23,3 +23,6 @@ func MoveThenCMPXCHGL(x uint64, src uint64) uint64
 
 // MoveThenNative returns the lower half of x, if src is zero and that half is not.
 func MoveThenNative(x uint64, src uint64) uint64
+
+// ExchangeWithItself returns the lower half of x.
+func ExchangeWithItself(x uint64) uint64

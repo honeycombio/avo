@@ -2,6 +2,7 @@ package pass_test
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -161,6 +162,61 @@ func TestPruneZeroExtendingSelfMoves(t *testing.T) {
 			}
 			if kept != c.kept {
 				t.Errorf("%d moves remain; expect %d", kept, c.kept)
+			}
+		})
+	}
+}
+
+func TestReplaceSelfExchanges(t *testing.T) {
+	cases := []struct {
+		name   string
+		code   func(ctx *build.Context, x, y reg.GPVirtual)
+		expect []string
+	}{
+		{"upper half read", func(ctx *build.Context, x, _ reg.GPVirtual) {
+			ctx.XCHGL(x.As32(), x.As32())
+			ctx.MOVQ(x, operand.Mem{Base: reg.RCX})
+		}, []string{"MOVL"}},
+		{"upper half not read", func(ctx *build.Context, x, _ reg.GPVirtual) {
+			ctx.XCHGL(x.As32(), x.As32())
+			ctx.MOVW(x.As16(), operand.Mem{Base: reg.RCX})
+		}, nil},
+		{"different registers", func(ctx *build.Context, x, y reg.GPVirtual) {
+			ctx.XCHGL(x.As32(), y.As32())
+			ctx.MOVQ(x, operand.Mem{Base: reg.RCX})
+		}, []string{"XCHGL"}},
+		{"64-bit", func(ctx *build.Context, x, _ reg.GPVirtual) {
+			ctx.XCHGQ(x, x)
+			ctx.MOVQ(x, operand.Mem{Base: reg.RCX})
+		}, []string{"XCHGQ"}},
+		{"physical register", func(ctx *build.Context, _, _ reg.GPVirtual) {
+			ctx.XCHGL(reg.EAX, reg.EAX)
+		}, []string{"XCHGL"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := build.NewContext()
+			ctx.Function("f")
+			x, y := ctx.GP64(), ctx.GP64()
+			ctx.MOVQ(operand.Mem{Base: reg.RCX}, x)
+			ctx.MOVQ(operand.Mem{Base: reg.RCX}, y)
+			c.code(ctx, x, y)
+			ctx.RET()
+			f, err := ctx.Result()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := pass.Compile.Execute(f); err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, i := range f.Functions()[0].Instructions() {
+				if i.Opcode == "MOVL" || strings.HasPrefix(i.Opcode, "XCHG") {
+					got = append(got, i.Opcode)
+				}
+			}
+			if !slices.Equal(got, c.expect) {
+				t.Errorf("got %v; expect %v", got, c.expect)
 			}
 		})
 	}

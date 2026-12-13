@@ -38,3 +38,11 @@ func TestMovesKept(t *testing.T) {
 		}
 	}
 }
+
+// TestExchangeWithItself checks that XCHGL of a register with itself clears the
+// upper half, also if that is AX.
+func TestExchangeWithItself(t *testing.T) {
+	if got, want := ExchangeWithItself(0x1111111122222222), uint64(0x22222222); got != want {
+		t.Errorf("got %#x; expect %#x", got, want)
+	}
+}
