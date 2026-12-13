@@ -159,3 +159,32 @@ func TestPruneSelfMovesWidths(t *testing.T) {
 		})
 	}
 }
+
+// TestPruneClearsCFG checks that passes do not leave a control flow graph that
+// does not match the function.
+func TestPruneClearsCFG(t *testing.T) {
+	cases := map[string]func(*ir.Function) error{
+		"PruneJumpToFollowingLabel": pass.PruneJumpToFollowingLabel,
+		"PruneDanglingLabels":       pass.PruneDanglingLabels,
+		"PruneSelfMoves":            pass.PruneSelfMoves,
+	}
+	for name, prune := range cases {
+		t.Run(name, func(t *testing.T) {
+			ctx := build.NewContext()
+			ctx.Function("f")
+			ctx.MOVQ(reg.RAX, reg.RAX)
+			ctx.JMP(operand.LabelRef("next"))
+			ctx.Label("next")
+			ctx.RET()
+			fn := BuildFunction(t, ctx, pass.LabelTarget, pass.CFG, prune)
+			if fn.LabelTarget != nil {
+				t.Error("label targets remain")
+			}
+			for _, i := range fn.Instructions() {
+				if len(i.Succ)+len(i.Pred) > 0 {
+					t.Errorf("%s still has edges", i.Opcode)
+				}
+			}
+		})
+	}
+}

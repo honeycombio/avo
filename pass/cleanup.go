@@ -10,6 +10,10 @@ import (
 // between. Neither emits code that changes state, so falling through the
 // padding reaches the label exactly as the jump would.
 func PruneJumpToFollowingLabel(fn *ir.Function) error {
+	// Removal of instructions has the potential to invalidate CFG structures.
+	// Clear them to prevent accidental use of stale structures after this pass.
+	invalidatecfg(fn)
+
 	for i := 0; i+1 < len(fn.Nodes); i++ {
 		node := fn.Nodes[i]
 
@@ -59,6 +63,9 @@ func isPadding(n ir.Node) bool {
 
 // PruneDanglingLabels removes labels that are not referenced by any branches.
 func PruneDanglingLabels(fn *ir.Function) error {
+	// Removal of labels has the potential to invalidate CFG structures.
+	invalidatecfg(fn)
+
 	// Count label references.
 	count := map[ir.Label]int{}
 	for _, n := range fn.Nodes {
