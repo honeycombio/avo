@@ -3,13 +3,14 @@ package printer_test
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/honeycombio/avo/build"
+	"github.com/honeycombio/avo/internal/test"
 	"github.com/honeycombio/avo/operand"
 	"github.com/honeycombio/avo/printer"
 	"github.com/honeycombio/avo/reg"
@@ -1034,7 +1035,11 @@ func TestARM64Refused(t *testing.T) {
 // TestARM64SpecialNames checks that labels are refused which have the name of an
 // operand in the assembler of the Go toolchain in use.
 func TestARM64SpecialNames(t *testing.T) {
-	dir := filepath.Join(runtime.GOROOT(), "src", "cmd", "internal", "obj", "arm64")
+	root, err := exec.Command(test.GoTool(), "env", "GOROOT").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(strings.TrimSpace(string(root)), "src", "cmd", "internal", "obj", "arm64")
 	for file, name := range map[string]*regexp.Regexp{
 		"specialoperand_string.go": regexp.MustCompile(`_ = x\[SPOP_(\w+)-`),
 		"sysRegEnc.go":             regexp.MustCompile(`\{"(\w+)", REG_`),
