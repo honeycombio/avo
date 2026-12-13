@@ -2,7 +2,7 @@ package pass
 
 import (
 	"github.com/honeycombio/avo/ir"
-	"github.com/honeycombio/avo/operand"
+	"github.com/honeycombio/avo/reg"
 )
 
 // PruneJumpToFollowingLabel removes jump instructions that target the label
@@ -92,8 +92,9 @@ func PruneDanglingLabels(fn *ir.Function) error {
 	return nil
 }
 
-// PruneSelfMoves removes move instructions from one register to itself. MOVL is
-// not one of them, since it clears the upper 32 bits of the register.
+// PruneSelfMoves removes move instructions from one register to itself. Moves
+// that clear the rest of the register are not among them: MOVL, and MOVQ between
+// vector registers.
 func PruneSelfMoves(fn *ir.Function) error {
 	return removeinstructions(fn, func(i *ir.Instruction) bool {
 		switch i.Opcode {
@@ -102,7 +103,8 @@ func PruneSelfMoves(fn *ir.Function) error {
 			return false
 		}
 
-		return operand.IsRegister(i.Operands[0]) && operand.IsRegister(i.Operands[1]) && i.Operands[0] == i.Operands[1]
+		r, ok := i.Operands[0].(reg.Register)
+		return ok && r.Kind() == reg.KindGP && i.Operands[0] == i.Operands[1]
 	})
 }
 
