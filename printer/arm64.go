@@ -831,9 +831,6 @@ func (p *arm64) function(f *ir.Function, twins map[string]twinPair) {
 	p.Printf(", %s\n", textsize(f))
 
 	p.clear = true
-	if attributes.NEEDCTXT() {
-		p.emitf("MOVD R26, %s", p.rename(reg.RDX)) // where each has the closure
-	}
 	nodes := f.Nodes
 	checkFrameBounds(f)
 	a := analyzeFunction(nodes)
@@ -846,6 +843,9 @@ func (p *arm64) function(f *ir.Function, twins map[string]twinPair) {
 	p.coalesce = coalesceSlots(nodes, p.slotReg, p.calls, groups)
 	if err := validateCoalesce(nodes, p.slotReg, p.calls, p.coalesce, groups); err != nil {
 		panic(fmt.Sprintf("arm64: %s: stack-slot promotion failed validation: %v", f.Name, err))
+	}
+	if attributes.NEEDCTXT() {
+		p.emitf("MOVD R26, %s", p.rename(reg.RDX)) // where each has the closure
 	}
 	p.constOK = false
 	for idx := 0; idx < len(nodes); idx++ {
