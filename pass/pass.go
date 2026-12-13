@@ -21,6 +21,7 @@ var Compile = Concat(
 	InstructionPass(ZeroExtendVectorOutputs),
 	FunctionPass(Liveness),
 	FunctionPass(VerifyCalls),
+	Func(VerifyBasePointer),
 	FunctionPass(AllocateRegisters),
 	FunctionPass(PruneZeroExtendingSelfMoves),
 	FunctionPass(BindRegisters),
