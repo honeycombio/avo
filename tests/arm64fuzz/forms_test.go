@@ -90,6 +90,25 @@ func compile(c *build.Context) (*ir.File, error) {
 	return f, pass.Compile.Execute(f)
 }
 
+// compileReference compiles the functions of c like compile, but with all moves
+// that clear the upper half of a register. Otherwise removing one that matters
+// would have the same effect on both architectures, and go unnoticed.
+func compileReference(c *build.Context) (*ir.File, error) {
+	f, err := c.Result()
+	if err != nil {
+		return nil, err
+	}
+	return f, pass.Concat(
+		pass.FunctionPass(pass.LabelTarget),
+		pass.FunctionPass(pass.CFG),
+		pass.InstructionPass(pass.ZeroExtend32BitOutputs),
+		pass.FunctionPass(pass.Liveness),
+		pass.FunctionPass(pass.AllocateRegisters),
+		pass.FunctionPass(pass.BindRegisters),
+		pass.FunctionPass(pass.EnsureBasePointerCalleeSaved),
+	).Execute(f)
+}
+
 // lowerFile lowers a compiled file. The printer panics on what it cannot lower,
 // which is returned as an error.
 func lowerFile(f *ir.File) (out []byte, err error) {

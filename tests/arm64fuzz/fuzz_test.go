@@ -104,7 +104,7 @@ func generate(t *testing.T) (seeds []int64, files map[string]*ir.File) {
 				t.Logf("seed %d: not lowered: %v", s, err)
 				return
 			}
-			g, err := compile(newProgram(functionName(s), s, "amd64").Context)
+			g, err := compileReference(newProgram(functionName(s), s, "amd64").Context)
 			if err != nil {
 				t.Errorf("seed %d: %v", s, err)
 				return
