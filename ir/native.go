@@ -411,7 +411,7 @@ func (n *Native) statements() []string {
 // 'F' if its F name is wanted, and otherwise 0.
 func (n *Native) Format(arch string, ops []operand.Op, name func(r reg.Register, view byte) string) ([][2]string, error) {
 	if arch != n.Arch {
-		return nil, fmt.Errorf("%s instruction %q in %s output: generate one architecture per run and test Target", n.Arch, n.Text, arch)
+		return nil, fmt.Errorf("%s instruction %q in %s output: add it only if Target returns %s", n.Arch, n.Text, arch, n.Arch)
 	}
 	rs := operandRegisters(ops)
 	var lines [][2]string
