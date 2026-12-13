@@ -11,31 +11,79 @@ import (
 	"testing"
 
 	"github.com/honeycombio/avo/internal/test"
-	"github.com/honeycombio/avo/printer"
+	"github.com/honeycombio/avo/operand"
+	"github.com/honeycombio/avo/reg"
 )
 
-// TestOutFlagWritesFile checks that -out (without -arch) writes to the named
-// file. The lazy-output plumbing added for -arch left goasm's writer at its
-// stdout default, so Build must open the -out file rather than fall through to
-// stdout.
-func TestOutFlagWritesFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "out.s")
+// TestFailedRunKeepsFiles checks that nothing is written unless everything can
+// be. An empty stub file would stop the next run from loading the package.
+func TestFailedRunKeepsFiles(t *testing.T) {
+	ok := func(ctx *Context) { ctx.RET() }
+	cases := []struct {
+		Name  string
+		Arch  string
+		Build func(ctx *Context)
+		Error bool
+	}{
+		{"Success", "amd64", ok, false},
+		{"SuccessBoth", "amd64,arm64", ok, false},
+		{"BadOperands", "amd64", func(ctx *Context) { ctx.MOVB(reg.AX, reg.AX) }, true},
+		{"UnknownLabel", "amd64", func(ctx *Context) { ctx.JMP(operand.LabelRef("nowhere")) }, true},
+		{"InvalidStub", "amd64", func(ctx *Context) { ctx.Pragma("x\n]") }, true},
+	}
+	for _, c := range cases {
+		t.Run(c.Name, func(t *testing.T) {
+			dir := t.TempDir()
+			const before = "before"
+			files := []string{filepath.Join(dir, "stub.go")}
+			for _, arch := range strings.Split(c.Arch, ",") {
+				files = append(files, filepath.Join(dir, "x_"+arch+".s"))
+			}
+			for _, name := range files {
+				if err := os.WriteFile(name, []byte(before), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
 
+			fs := flag.NewFlagSet("test", flag.ContinueOnError)
+			f := NewFlags(fs)
+			args := []string{"-arch", c.Arch, "-out", filepath.Join(dir, "x.s"), "-stubs", files[0], "-log", filepath.Join(dir, "log")}
+			if err := fs.Parse(args); err != nil {
+				t.Fatal(err)
+			}
+			ctx := NewContext()
+			ctx.Function("f")
+			c.Build(ctx)
+			if status := Main(f.Config(), ctx); (status != 0) != c.Error {
+				t.Errorf("exit status %d; expect error: %v", status, c.Error)
+			}
+			for _, name := range files {
+				b, err := os.ReadFile(name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if kept := string(b) == before; kept != c.Error || len(b) == 0 {
+					t.Errorf("%s: %q", filepath.Base(name), b)
+				}
+			}
+		})
+	}
+}
+
+// TestUnwritableOutput checks that an output that cannot be created is reported.
+func TestUnwritableOutput(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
 	fs := flag.NewFlagSet("test", flag.ContinueOnError)
 	f := NewFlags(fs)
-	if err := fs.Parse([]string{"-out", path}); err != nil {
+	if err := fs.Parse([]string{"-out", filepath.Join(dir, "none", "x.s"), "-log", log}); err != nil {
 		t.Fatal(err)
 	}
-
-	p := f.goasm.Build(printer.Config{})
-	if p == nil {
-		t.Fatal("no goasm output pass built for -out")
+	if status := Main(f.Config(), NewContext()); status == 0 {
+		t.Error("no error")
 	}
-	if f.goasm.w == stdout {
-		t.Fatal("-out was ignored: goasm still routed to stdout")
-	}
-	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("-out did not create %s: %v", path, err)
+	if b, err := os.ReadFile(log); err != nil || !strings.Contains(string(b), "x.s") {
+		t.Errorf("log %q, %v", b, err)
 	}
 }
 

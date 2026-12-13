@@ -7733,16 +7733,8 @@ var Instructions = []Instruction{
 	{
 		Opcode:  "MOVD",
 		AliasOf: "MOVQ",
-		Summary: "Move",
+		Summary: "Move 64 Bits (MOVL moves 32)",
 		Forms: []Form{
-			{
-				ISA: []string{"SSE2"},
-				Operands: []Operand{
-					{Type: "m32", Action: 0x1},
-					{Type: "xmm", Action: 0x2},
-				},
-				EncodingType: 0x2,
-			},
 			{
 				ISA: []string{"SSE2"},
 				Operands: []Operand{
@@ -7764,14 +7756,6 @@ var Instructions = []Instruction{
 				Operands: []Operand{
 					{Type: "r64", Action: 0x1},
 					{Type: "xmm", Action: 0x2},
-				},
-				EncodingType: 0x2,
-			},
-			{
-				ISA: []string{"SSE2"},
-				Operands: []Operand{
-					{Type: "xmm", Action: 0x1},
-					{Type: "m32", Action: 0x2},
 				},
 				EncodingType: 0x2,
 			},
@@ -7881,14 +7865,6 @@ var Instructions = []Instruction{
 			{
 				ISA: []string{"SSE2"},
 				Operands: []Operand{
-					{Type: "m32", Action: 0x1},
-					{Type: "xmm", Action: 0x2},
-				},
-				EncodingType: 0x2,
-			},
-			{
-				ISA: []string{"SSE2"},
-				Operands: []Operand{
 					{Type: "m64", Action: 0x1},
 					{Type: "xmm", Action: 0x2},
 				},
@@ -7907,14 +7883,6 @@ var Instructions = []Instruction{
 				Operands: []Operand{
 					{Type: "r64", Action: 0x1},
 					{Type: "xmm", Action: 0x2},
-				},
-				EncodingType: 0x2,
-			},
-			{
-				ISA: []string{"SSE2"},
-				Operands: []Operand{
-					{Type: "xmm", Action: 0x1},
-					{Type: "m32", Action: 0x2},
 				},
 				EncodingType: 0x2,
 			},
@@ -8056,6 +8024,38 @@ var Instructions = []Instruction{
 		Opcode:  "MOVL",
 		Summary: "Move",
 		Forms: []Form{
+			{
+				ISA: []string{"SSE2"},
+				Operands: []Operand{
+					{Type: "m32", Action: 0x1},
+					{Type: "xmm", Action: 0x2},
+				},
+				EncodingType: 0x2,
+			},
+			{
+				ISA: []string{"SSE2"},
+				Operands: []Operand{
+					{Type: "r32", Action: 0x1},
+					{Type: "xmm", Action: 0x2},
+				},
+				EncodingType: 0x2,
+			},
+			{
+				ISA: []string{"SSE2"},
+				Operands: []Operand{
+					{Type: "xmm", Action: 0x1},
+					{Type: "m32", Action: 0x2},
+				},
+				EncodingType: 0x2,
+			},
+			{
+				ISA: []string{"SSE2"},
+				Operands: []Operand{
+					{Type: "xmm", Action: 0x1},
+					{Type: "r32", Action: 0x2},
+				},
+				EncodingType: 0x2,
+			},
 			{
 				Operands: []Operand{
 					{Type: "imm32", Action: 0x0},
@@ -8409,14 +8409,6 @@ var Instructions = []Instruction{
 			{
 				ISA: []string{"SSE2"},
 				Operands: []Operand{
-					{Type: "m32", Action: 0x1},
-					{Type: "xmm", Action: 0x2},
-				},
-				EncodingType: 0x2,
-			},
-			{
-				ISA: []string{"SSE2"},
-				Operands: []Operand{
 					{Type: "m64", Action: 0x1},
 					{Type: "xmm", Action: 0x2},
 				},
@@ -8435,14 +8427,6 @@ var Instructions = []Instruction{
 				Operands: []Operand{
 					{Type: "r64", Action: 0x1},
 					{Type: "xmm", Action: 0x2},
-				},
-				EncodingType: 0x2,
-			},
-			{
-				ISA: []string{"SSE2"},
-				Operands: []Operand{
-					{Type: "xmm", Action: 0x1},
-					{Type: "m32", Action: 0x2},
 				},
 				EncodingType: 0x2,
 			},

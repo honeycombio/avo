@@ -43,6 +43,15 @@ func TestMovqX(t *testing.T) {
 	}
 }
 
+func TestMovlX(t *testing.T) {
+	const a, b, x = 0x0123456789abcdef, 0xfedcba9876543210, 0x5555666677778888
+	p := [10]uint64{a, b, 0, 0, 0, 0, 0, 0, b, b}
+	want := [10]uint64{a, a, x & 0xffffffff, 0, a & 0xffffffff, 0, x, 0, b>>32<<32 | a&0xffffffff, a & 0xffffffff}
+	if MovlX(x, &p); p != want {
+		t.Errorf("got  %#x\nwant %#x", p, want)
+	}
+}
+
 func TestMulLWide(t *testing.T) {
 	xs := []uint64{0, 1, 7, 0x7fffffff, 0x80000000, 0xffffffff, 0x123456789, ^uint64(0)}
 	for _, x := range xs {

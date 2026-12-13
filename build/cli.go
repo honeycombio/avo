@@ -107,13 +107,13 @@ func NewFlags(fs *flag.FlagSet) *Flags {
 	fs.BoolVar(&f.arm64PromoSlot, "arm64-promote-stack-slots", false, "EXPERIMENTAL arm64 lowering: keep whole-8-byte frame slots in spare arm64 registers instead of the stack, folding away most of their loads and stores (measure)")
 	fs.BoolVar(&f.arm64VecPair, "arm64-pair-vector-moves", false, "EXPERIMENTAL arm64 lowering: pair adjacent 16-byte vector loads or stores into FLDPQ/FSTPQ (measure)")
 
-	f.goasm = newLazyPrinterValue(printer.NewGoAsm, stdout)
+	f.goasm = newPrinterValue(printer.NewGoAsm, stdout)
 	fs.Var(f.goasm, "out", "assembly output (or, with -arch, the base path)")
 
-	f.arm64 = newLazyPrinterValue(printer.NewARM64Asm, nil)
+	f.arm64 = newPrinterValue(printer.NewARM64Asm, nil)
 	fs.Var(f.arm64, "arm64", "EXPERIMENTAL arm64 assembly output (lowered from amd64); prefer -arch")
 
-	f.stubs = newLazyPrinterValue(printer.NewStubs, nil)
+	f.stubs = newPrinterValue(printer.NewStubs, nil)
 	fs.Var(f.stubs, "stubs", "go stub file")
 
 	f.printers = []*printerValue{f.goasm, f.arm64, f.stubs}
@@ -266,24 +266,25 @@ func (f *Flags) passes(pc printer.Config) ([]pass.Interface, error) {
 		}
 	}
 
+	var outputs pass.Outputs
 	printers := f.printers
 	if f.arch != "" {
 		for _, arch := range archs {
 			// The base x.s becomes x_arm64.s.
-			out := newLazyPrinterValue(archPrinter[arch], stdout)
+			out := newPrinterValue(archPrinter[arch], stdout)
 			if !toStdout(f.goasm.filename) {
 				out.filename = archFilename(f.goasm.filename, arch)
 			}
-			passes = append(passes, out.Build(pc))
+			outputs = append(outputs, out.Build(pc))
 		}
 		printers = []*printerValue{f.stubs}
 	}
 	for _, pv := range printers {
-		if p := pv.Build(pc); p != nil {
-			passes = append(passes, p)
+		if o := pv.Build(pc); o != nil {
+			outputs = append(outputs, o)
 		}
 	}
-	return passes, nil
+	return append(passes, outputs), nil
 }
 
 // checkStubs checks that one file can declare the functions for both
@@ -309,10 +310,10 @@ func archFilename(base, arch string) string {
 	return base[:len(base)-len(ext)] + "_" + arch + ext
 }
 
+// outputValue is a flag for a file to write diagnostics to.
 type outputValue struct {
 	w        io.WriteCloser
 	filename string
-	lazy     bool // defer file creation to Build (so the path can be reused, e.g. as an -arch base)
 }
 
 func newOutputValue(dflt io.WriteCloser) *outputValue {
@@ -328,71 +329,82 @@ func (o *outputValue) String() string {
 
 func (o *outputValue) Set(s string) error {
 	o.filename = s
-	if o.lazy && s != "-" {
-		return nil // created later in Build / archPasses
+	if s == "-" {
+		o.w = stdout
+		return nil
 	}
-	w, err := createOutput(s)
+	f, err := os.Create(s)
 	if err != nil {
 		return err
 	}
-	o.w = w
+	o.w = f
 	return nil
 }
 
-// createOutput opens a writer for the given filename ("-" means stdout).
-func createOutput(filename string) (io.WriteCloser, error) {
-	if filename == "-" {
-		return stdout, nil
-	}
-	return os.Create(filename)
-}
-
+// printerValue is a flag for a file to print to.
 type printerValue struct {
-	*outputValue
-	Builder printer.Builder
+	filename string
+	dflt     io.WriteCloser // without a filename; nil for no output
+	Builder  printer.Builder
 }
 
 func newPrinterValue(b printer.Builder, dflt io.WriteCloser) *printerValue {
-	return &printerValue{
-		outputValue: newOutputValue(dflt),
-		Builder:     b,
-	}
+	return &printerValue{dflt: dflt, Builder: b}
 }
 
-// newLazyPrinterValue is like newPrinterValue but defers file creation until
-// Build, so the filename can also serve as a base path for -arch.
-func newLazyPrinterValue(b printer.Builder, dflt io.WriteCloser) *printerValue {
-	pv := newPrinterValue(b, dflt)
-	pv.lazy = true
-	return pv
+func (p *printerValue) String() string {
+	if p == nil {
+		return ""
+	}
+	return p.filename
 }
 
-func (p *printerValue) Build(cfg printer.Config) pass.Interface {
-	// Materialize a deferred -out filename. A lazy printer leaves its writer as
-	// the default (goasm defaults to stdout) during Set so the path can double as
-	// an -arch base; an explicit -out must still win over that default, so the
-	// file is opened here rather than falling back to the (non-nil) default.
-	if p.lazy && p.filename != "" && p.filename != "-" {
-		w, err := createOutput(p.filename)
-		if err != nil {
-			panic(err)
-		}
-		p.outputValue.w = w
-		p.lazy = false // materialized; a second Build must not reopen it
-	} else if p.outputValue.w == nil && p.outputValue.filename != "" {
-		w, err := createOutput(p.outputValue.filename)
-		if err != nil {
-			panic(err)
-		}
-		p.outputValue.w = w
+func (p *printerValue) Set(s string) error {
+	p.filename = s
+	return nil
+}
+
+// Build returns the output to print, or nil if there is none.
+func (p *printerValue) Build(cfg printer.Config) *pass.Output {
+	var w io.WriteCloser
+	switch p.filename {
+	case "":
+		w = p.dflt
+	case "-":
+		w = stdout
+	default:
+		w = &outputFile{name: p.filename}
 	}
-	if p.outputValue.w == nil {
+	if w == nil {
 		return nil
 	}
-	return &pass.Output{
-		Writer:  p.outputValue.w,
-		Printer: p.Builder(cfg),
+	return &pass.Output{Writer: w, Printer: p.Builder(cfg)}
+}
+
+// outputFile is a file that is created when it is first written to. If there is
+// an error before that, the file remains as it was. An empty stub file would
+// stop the next run from loading the package.
+type outputFile struct {
+	name string
+	f    *os.File
+}
+
+func (o *outputFile) Write(b []byte) (int, error) {
+	if o.f == nil {
+		f, err := os.Create(o.name)
+		if err != nil {
+			return 0, err
+		}
+		o.f = f
 	}
+	return o.f.Write(b)
+}
+
+func (o *outputFile) Close() error {
+	if o.f == nil {
+		return nil
+	}
+	return o.f.Close()
 }
 
 // stdout is not closed, as more than one output can go there.

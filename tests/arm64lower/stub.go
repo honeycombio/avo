@@ -478,6 +478,8 @@ func Bextr(x uint64, ctrl uint64) uint64
 
 func MovqX(x uint64, p *[10]uint64)
 
+func MovlX(x uint64, p *[10]uint64)
+
 func MovqXByte(x uint64) uint64
 
 func MulLWide(x uint64, y uint64) (hi uint64, lo uint64)

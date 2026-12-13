@@ -41,6 +41,8 @@ jobs:
         run: go build ./...
       - name: Test
         run: go test -bench . ./...
+      - name: Test without the assembly on a 32-bit architecture
+        run: GOARCH=386 go test $(go list ./... | grep -Ev 'avo/(examples|tests)')
       - name: Install qemu (arm64 user emulation)
         run: |
           sudo apt-get update
