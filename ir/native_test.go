@@ -99,6 +99,7 @@ func TestNewNative(t *testing.T) {
 		{"SourceNotReadAMD64", "amd64", "VPADDD %0, %1, %1", ops{reg.X0}, ops{reg.X1}, "reads %1, so it must be"},
 		{"TwoResultsAMD64", "amd64", "MULXQ %0, %2, %3", ops{reg.RBX, reg.RDX}, ops{reg.RAX, reg.RCX}, ""},
 		{"NotZero", "arm64", "VEOR %0.B16, %1.B16, %1.B16", ops{reg.X0}, ops{reg.X1}, "reads %1, so it must be"},
+		{"Tab", "arm64", "MOVD\t%0, %1;", ops{reg.RAX}, ops{reg.RBX}, ""},
 		{"RegisterPair", "arm64", "LDP (%0), (%1, %2)", ops{reg.RAX}, ops{reg.RBX, reg.RCX}, ""},
 		{"Newline", "arm64", "MOVD %0, %1\nRET", ops{reg.RAX}, ops{reg.RBX}, "single line"},
 		{"Comment", "arm64", "MOVD %0, %1 // copy", ops{reg.RAX}, ops{reg.RBX}, "comment"},

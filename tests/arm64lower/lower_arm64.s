@@ -509,10 +509,11 @@ TEXT ·RorX(SB), NOSPLIT, $0-16
 TEXT ·Bzhi(SB), NOSPLIT, $0-24
 	MOVD x+0(FP), R0
 	MOVD n+8(FP), R1
-	MOVD $1, R16
+	MOVD $-1, R16
 	LSL  R1, R16, R16
-	SUB  $1, R16, R16
-	AND  R16, R0, R0
+	BIC  R16, R0, R16
+	TST  $0xc0, R1
+	CSEL EQ, R16, R0, R0
 	MOVD R0, ret+16(FP)
 	RET
 
@@ -880,6 +881,14 @@ TEXT ·SarL3(SB), NOSPLIT, $0-16
 TEXT ·IncL(SB), NOSPLIT, $0-16
 	MOVD x+0(FP), R0
 	ADDW $1, R0, R0
+	MOVD R0, ret+8(FP)
+	RET
+
+// func ShlB33(x uint64) uint64
+TEXT ·ShlB33(SB), NOSPLIT, $0-16
+	MOVD x+0(FP), R0
+	LSLW $1, R0, R16
+	BFI  $0, R16, $8, R0
 	MOVD R0, ret+8(FP)
 	RET
 
@@ -8722,14 +8731,96 @@ TEXT ·BextrMem(SB), NOSPLIT, $0-32
 	MOVD ctrl+16(FP), R2
 	ADD  R1<<3, R0, R15
 	MOVD (R15), R16
-	UBFX $0, R2, $8, R15
-	LSR  R15, R16, R16
+	LSR  R2, R16, R16
+	TST  $0xc0, R2
+	CSEL EQ, R16, ZR, R16
 	UBFX $8, R2, $8, R15
-	MOVD $1, R0
+	MOVD $-1, R0
 	LSL  R15, R0, R0
-	SUB  $1, R0, R0
-	AND  R0, R16, R0
+	BIC  R0, R16, R0
+	TST  $0xc0, R15
+	CSEL EQ, R0, R16, R0
 	MOVD R0, ret+24(FP)
+	RET
+
+// func Bextr(x uint64, ctrl uint64) uint64
+// Requires: BMI
+TEXT ·Bextr(SB), NOSPLIT, $0-24
+	MOVD x+0(FP), R0
+	MOVD ctrl+8(FP), R1
+	MOVD R0, R16
+	LSR  R1, R16, R16
+	TST  $0xc0, R1
+	CSEL EQ, R16, ZR, R16
+	UBFX $8, R1, $8, R15
+	MOVD $-1, R1
+	LSL  R15, R1, R1
+	BIC  R1, R16, R1
+	TST  $0xc0, R15
+	CSEL EQ, R1, R16, R1
+	MOVD R1, ret+16(FP)
+	RET
+
+// func MovqX(x uint64, p *[10]uint64)
+// Requires: SSE2
+TEXT ·MovqX(SB), NOSPLIT, $0-16
+	MOVD  x+0(FP), R0
+	MOVD  p+8(FP), R1
+	FMOVQ (R1), F0
+	FMOVD R0, F0
+	FMOVQ F0, 16(R1)
+	FMOVQ (R1), F0
+	FMOVD (R1), F0
+	FMOVQ F0, 32(R1)
+	FMOVQ (R1), F0
+	FMOVQ (R1), F0
+	FMOVD F0, F0
+	FMOVQ F0, 48(R1)
+	FMOVQ (R1), F0
+	FMOVD F0, F0
+	FMOVQ F0, 64(R1)
+	FMOVQ (R1), F0
+	FMOVD F0, (R1)
+	FMOVD F0, R0
+	ADD   $1, R0, R0
+	MOVD  R0, 8(R1)
+	RET
+
+// func MovqXByte(x uint64) uint64
+// Requires: SSE2
+TEXT ·MovqXByte(SB), NOSPLIT, $0-16
+	MOVD  x+0(FP), R0
+	FMOVD R0, F0
+	FMOVD F0, R0
+	LSR   $0x10, R0, R0
+	MOVBU R0, R0
+	MOVD  R0, ret+8(FP)
+	RET
+
+// func MulLWide(x uint64, y uint64) (hi uint64, lo uint64)
+TEXT ·MulLWide(SB), NOSPLIT, $0-32
+	MOVD  x+0(FP), R0
+	MOVD  y+8(FP), R1
+	SMULL R1, R0, R16
+	MOVWU R16, R0
+	LSR   $32, R16, R2
+	MOVD  R2, hi+16(FP)
+	MOVD  R0, lo+24(FP)
+	RET
+
+// func NoFrameLocals(x uint64) uint64
+TEXT ·NoFrameLocals(SB), NOSPLIT, $16-16
+	MOVD x+0(FP), R0
+	MOVD R0, R19
+	ADD  R19, R0, R0
+	MOVD R0, ret+8(FP)
+	RET
+
+// func Context() uint64
+TEXT ·Context(SB), NOSPLIT|NEEDCTXT, $0-8
+	MOVD R26, R2
+	MOVD 8(R2), R0
+	MOVD R0, ret+0(FP)
 	RET
 
 // func XorSelfEq(x uint64) uint64

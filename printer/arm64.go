@@ -3,11 +3,13 @@ package printer
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/honeycombio/avo/attr"
 	"github.com/honeycombio/avo/buildtags"
 	"github.com/honeycombio/avo/internal/prnt"
 	"github.com/honeycombio/avo/ir"
@@ -126,13 +128,7 @@ type arm64 struct {
 //
 // An unsupported instruction or operand form aborts generation with a panic
 // rather than emitting assembly that differs from the amd64 original, so a
-// program that generates is a program whose two versions agree -- with one
-// exception, which cannot be checked at generation time. BZHIQ and BEXTRQ with
-// a runtime (non-constant) control assume the bit count is below 64, as it is
-// wherever these are emitted today. x86 saturates instead: BZHI with count >= 64
-// copies the source unchanged, and BEXTR with len >= 64 extracts everything
-// above start. The lowering produces zero in both cases. If a program can reach
-// a count of 64 or more, mask it before the instruction.
+// program that generates is a program whose two versions agree.
 func NewARM64Asm(cfg Config) Printer { return &arm64{cfg: cfg} }
 
 // armReg maps an x86 physical GP register index to an arm64 register name.
@@ -191,6 +187,12 @@ func frameSlot(op operand.Op) (disp int, ok bool) {
 func isGPReg(op operand.Op) bool {
 	r, ok := op.(reg.Register)
 	return ok && r.Kind() == reg.KindGP && r.Asm() != "SP"
+}
+
+// isVec reports whether op is a vector register.
+func isVec(op operand.Op) bool {
+	r, ok := op.(reg.Register)
+	return ok && r.Kind() == reg.KindVector
 }
 
 // cleanSlotMove reports whether in is a whole-slot MOVQ between an 8-aligned
@@ -711,6 +713,7 @@ func (p *arm64) header(f *ir.File) {
 	// This printer only ever emits arm64; require GOARCH=arm64 so the file does
 	// not clash with the amd64 implementation of the same symbols.
 	if len(f.Constraints) > 0 {
+		checkConstraints(f.Constraints)
 		constraints, err := buildtags.Format(f.Constraints)
 		if err != nil {
 			p.AddError(err)
@@ -735,6 +738,34 @@ func (p *arm64) header(f *ir.File) {
 			p.Printf("#include \"%s\"\n", path)
 		}
 	}
+}
+
+// checkConstraints refuses build constraints that no build for arm64 meets. The
+// file would never be used, and the build not say so.
+func checkConstraints(cs buildtags.Constraints) {
+	var tags []string
+	for _, c := range cs {
+		for _, o := range c {
+			for _, t := range o {
+				if n := t.Name(); n != "arm64" && n != "amd64" && !slices.Contains(tags, n) {
+					tags = append(tags, n)
+				}
+			}
+		}
+	}
+	if len(tags) > 16 {
+		return // too many to try
+	}
+	for set := range 1 << len(tags) {
+		v := map[string]bool{"arm64": true}
+		for n, tag := range tags {
+			v[tag] = set>>n&1 != 0
+		}
+		if cs.Evaluate(v) {
+			return
+		}
+	}
+	panic("arm64: the build constraints exclude arm64, so no build would use this file; leave amd64 out of them, since a file name that ends in _amd64 does the same")
 }
 
 func (p *arm64) global(g *ir.Global) {
@@ -790,8 +821,12 @@ func (p *arm64) function(f *ir.Function, twins map[string]twinPair) {
 	}
 	checkSingleLine("function name", name)
 	p.Printf("TEXT %s%s(SB)", dot, name)
-	if f.Attributes != 0 {
-		p.Printf(", %s", f.Attributes.Asm())
+	attributes := f.Attributes
+	if f.FrameBytes() > 0 {
+		attributes &^= attr.NOFRAME // which the arm64 assembler refuses with a frame
+	}
+	if attributes != 0 {
+		p.Printf(", %s", attributes.Asm())
 	}
 	p.Printf(", %s\n", textsize(f))
 
@@ -808,6 +843,9 @@ func (p *arm64) function(f *ir.Function, twins map[string]twinPair) {
 	p.coalesce = coalesceSlots(nodes, p.slotReg, p.calls, groups)
 	if err := validateCoalesce(nodes, p.slotReg, p.calls, p.coalesce, groups); err != nil {
 		panic(fmt.Sprintf("arm64: %s: stack-slot promotion failed validation: %v", f.Name, err))
+	}
+	if attributes.NEEDCTXT() {
+		p.emitf("MOVD R26, %s", p.rename(reg.RDX)) // where each has the closure
 	}
 	p.constOK = false
 	for idx := 0; idx < len(nodes); idx++ {
@@ -911,6 +949,7 @@ func (p *arm64) emitNode(nodes []ir.Node, idx int, a functionAnalysis) {
 		// that both assemblers reject -- but it is the same shape as the
 		// comment injection, and the check costs nothing.
 		checkSingleLine("label", string(n))
+		checkLabel(string(n))
 		p.constOK = false
 		p.flush()
 		p.ensureclear()
@@ -1043,7 +1082,7 @@ var arm64WritesNZCV = map[string]bool{
 	"ADD": false, "ADDW": false, "SUB": false, "SUBW": false,
 	"AND": false, "ANDW": false, "ORR": false, "ORRW": false,
 	"EOR": false, "EORW": false,
-	"MUL": false, "MULW": false, "UMULH": false, "SMULH": false, "MADD": false,
+	"MUL": false, "MULW": false, "UMULH": false, "SMULH": false, "SMULL": false, "MADD": false,
 	"LSL": false, "LSLW": false, "LSR": false, "LSRW": false,
 	"ASR": false, "ASRW": false, "ROR": false, "RORW": false,
 	"MVN": false, "MVNW": false, "NEG": false, "NEGW": false,
@@ -1087,6 +1126,36 @@ func checkSingleLine(what, text string) {
 		panic(fmt.Sprintf("arm64: %s %q spans more than one line", what, text))
 	}
 }
+
+// checkLabel refuses labels that the arm64 assembler takes for something else in
+// the operand of a branch.
+func checkLabel(name string) {
+	if arm64Register.MatchString(name) || slices.Contains(arm64Special, name) {
+		panic(fmt.Sprintf("arm64: label %q is also the name of an arm64 register or special operand; choose another name", name))
+	}
+}
+
+// arm64Register matches the names of registers, and arm64Special has those of
+// other operands, such as conditions and system instructions.
+var (
+	arm64Register = regexp.MustCompile(`^(([RFVZP]|PN)[0-9]+|R18_PLATFORM|RSP|ZR|LR|SB|FP|PC|SP|g|[A-Z0-9a-z_]+_EL[0-9]+|` +
+		`CurrentEL|DAIF|DIT|FPCR|FPSR|NZCV|PAN|RNDR|RNDRRS|SPSel|SPSR_(abt|fiq|irq|und)|SSBS|TCO|UAO)$`)
+	arm64Special = strings.Fields(`
+		PLDL1KEEP PLDL1STRM PLDL2KEEP PLDL2STRM PLDL3KEEP PLDL3STRM PLIL1KEEP PLIL1STRM PLIL2KEEP
+		PLIL2STRM PLIL3KEEP PLIL3STRM PSTL1KEEP PSTL1STRM PSTL2KEEP PSTL2STRM PSTL3KEEP PSTL3STRM
+		VLx2 VLx4 VMALLE1IS VAE1IS ASIDE1IS VAAE1IS VALE1IS VAALE1IS VMALLE1 VAE1 ASIDE1 VAAE1
+		VALE1 VAALE1 IPAS2E1IS IPAS2LE1IS ALLE2IS VAE2IS ALLE1IS VALE2IS VMALLS12E1IS IPAS2E1
+		IPAS2LE1 ALLE2 VAE2 ALLE1 VALE2 VMALLS12E1 ALLE3IS VAE3IS VALE3IS ALLE3 VAE3 VALE3
+		VMALLE1OS VAE1OS ASIDE1OS VAAE1OS VALE1OS VAALE1OS RVAE1IS RVAAE1IS RVALE1IS RVAALE1IS
+		RVAE1OS RVAAE1OS RVALE1OS RVAALE1OS RVAE1 RVAAE1 RVALE1 RVAALE1 RIPAS2E1IS RIPAS2LE1IS
+		ALLE2OS VAE2OS ALLE1OS VALE2OS VMALLS12E1OS RVAE2IS RVALE2IS IPAS2E1OS RIPAS2E1 RIPAS2E1OS
+		IPAS2LE1OS RIPAS2LE1 RIPAS2LE1OS RVAE2OS RVALE2OS RVAE2 RVALE2 ALLE3OS VAE3OS VALE3OS
+		RVAE3IS RVALE3IS RVAE3OS RVALE3OS RVAE3 RVALE3 IVAC ISW CSW CISW ZVA CVAC CVAU CIVAC IGVAC
+		IGSW IGDVAC IGDSW CGSW CGDSW CIGSW CIGDSW GVA GZVA CGVAC CGDVAC CGVAP CGDVAP CGVADP
+		CGDVADP CIGVAC CIGDVAC CVAP CVADP DAIFSet DAIFClr EQ NE HS LO MI PL VS VC HI LS GE LT GT
+		LE AL NV C J JC PLDKEEP PSTKEEP PLDSTRM PSTSTRM
+	`)
+)
 
 // checkNoDirective refuses a preprocessor directive in the instruction stream.
 //
@@ -1649,11 +1718,30 @@ func (p *arm64) lowerMOVQ(ops []operand.Op) {
 		}
 		return
 	}
+	if isVec(ops[0]) || isVec(ops[1]) {
+		p.lowerMOVQVec(ops[0], ops[1])
+		return
+	}
 	if isGPReg(ops[0]) && isGPReg(ops[1]) && p.renames != nil &&
 		p.operandReg(ops[0]) == p.operandReg(ops[1]) {
 		return
 	}
 	p.lowerMove("MOVD", ops[0], ops[1])
+}
+
+// lowerMOVQVec lowers a 64-bit move to or from a vector register. Like x86's,
+// FMOVD clears the upper half of a vector register that it writes.
+func (p *arm64) lowerMOVQVec(src, dst operand.Op) {
+	name := func(op operand.Op) string {
+		if m, ok := op.(operand.Mem); ok {
+			return p.memAsmW(m, 8)
+		}
+		if isVec(op) {
+			return vecAsF(op)
+		}
+		return p.operandReg(op)
+	}
+	p.emitf("FMOVD %s, %s", name(src), name(dst))
 }
 
 // lowerMoveOrLoad lowers the moves and loads.
@@ -1883,7 +1971,11 @@ func (p *arm64) lowerIncDecShiftOp(i *ir.Instruction, ops []operand.Op, flags bo
 			panic("arm64: SHLB high-byte destination not supported")
 		}
 		d := p.operandReg(ops[1])
-		p.emitf("LSLW %s, %s, %s", p.regOrImm(ops[0]), d, scratchVal)
+		count := p.regOrImm(ops[0])
+		if n, ok := immVal(ops[0]); ok && n&31 != n {
+			count = fmt.Sprintf("$%d", n&31) // see lowerShift
+		}
+		p.emitf("LSLW %s, %s, %s", count, d, scratchVal)
 		p.emitf("BFI $0, %s, $8, %s", scratchVal, d)
 	case "ROLQ":
 		p.lowerROL(ops[0], ops[1], 64)
@@ -1942,6 +2034,14 @@ func (p *arm64) lowerMiscOp(i *ir.Instruction, ops []operand.Op) bool {
 		p.emitf("MOVWU %s, %s", d, d)
 
 	case "IMULL":
+		if len(ops) == 1 {
+			// EDX:EAX = EAX * src, signed.
+			rax, rdx := p.rename(reg.RAX), p.rename(reg.RDX)
+			p.emitf("SMULL %s, %s, %s", p.valRegW(ops[0], 4), rax, scratchVal)
+			p.emitf("MOVWU %s, %s", scratchVal, rax)
+			p.emitf("LSR $32, %s, %s", scratchVal, rdx)
+			break
+		}
 		// 32-bit two-operand multiply; the W-form zeroes the upper half as x86 does.
 		p.emitf("MULW %s, %s, %s", p.valRegW(ops[0], 4), p.operandReg(ops[1]), p.operandReg(ops[1]))
 
@@ -2030,8 +2130,7 @@ func (p *arm64) selectBitScan(src, dst string) {
 	p.emitf("CSEL NE, %s, %s, %s", scratchVal, dst, dst)
 }
 
-// lowerBitFieldOp lowers the BMI2 bit-field ops BZHI/BEXTR (counts assumed
-// < 64, as in zstd).
+// lowerBitFieldOp lowers the BMI2 bit-field ops BZHI/BEXTR.
 func (p *arm64) lowerBitFieldOp(i *ir.Instruction, ops []operand.Op) bool {
 	switch i.Opcode {
 	case "BZHIQ":
@@ -2559,11 +2658,9 @@ func (p *arm64) lowerRORX(imm, src, dst operand.Op) {
 	p.emitf("ROR $%d, %s, %s", n&63, s, p.operandReg(dst))
 }
 
-// lowerBZHI lowers "BZHIQ count, src, dst": dst = src & ((1<<count)-1). count is
-// a register bit-count; zstd only uses counts < 64, for which the mask is exact
-// (arm64 shifts mask the amount mod 64, so count == 64 is not handled). When the
-// count register was just loaded with a constant, the mask is folded to an
-// immediate AND (with x86's full n==0 / n>=64 semantics, which are exact).
+// lowerBZHI lowers "BZHIQ count, src, dst": dst = src & ((1<<count)-1), or src
+// if count[7:0] is 64 or more. When the count register was just loaded with a
+// constant, the mask is folded to an immediate AND.
 func (p *arm64) lowerBZHI(count, src, dst operand.Op) {
 	d := p.operandReg(dst)
 	if n, ok := p.knownConst(count); ok {
@@ -2589,18 +2686,18 @@ func (p *arm64) lowerBZHI(count, src, dst operand.Op) {
 	}
 	s := p.srcRegInto(src, scratchAddr)
 	n := p.operandReg(count)
-	p.emitf("MOVD $1, %s", scratchVal)
-	p.emitf("LSL %s, %s, %s", n, scratchVal, scratchVal) // 1 << count
-	p.emitf("SUB $1, %s, %s", scratchVal, scratchVal)    // mask = (1<<count)-1
-	p.emitf("AND %s, %s, %s", scratchVal, s, d)
+	p.emitf("MOVD $-1, %s", scratchVal)
+	p.emitf("LSL %s, %s, %s", n, scratchVal, scratchVal) // ones from bit count%64
+	p.emitf("BIC %s, %s, %s", scratchVal, s, scratchVal)
+	p.emitf("TST $0xc0, %s", n) // is count[7:0] 64 or more?
+	p.emitf("CSEL EQ, %s, %s, %s", scratchVal, s, d)
 }
 
 // lowerBEXTR lowers "BEXTRQ ctrl, src, dst": with ctrl[7:0]=start and
-// ctrl[15:8]=len, dst = (src >> start) & ((1<<len)-1). start and len come from the
-// ctrl register at run time; zstd's control values keep both < 64. start and len
-// are extracted before any destination write so ctrl may alias dst. When the
-// ctrl register was just loaded with a constant, the extract folds to a single
-// UBFX (or LSR when the field reaches bit 63, or a zero move when empty).
+// ctrl[15:8]=len, dst = (src >> start) & ((1<<len)-1), where shifting by 64 or
+// more leaves nothing of the value or mask. When the ctrl register was just
+// loaded with a constant, the extract folds to a single UBFX (or LSR when the
+// field reaches bit 63, or a zero move when empty).
 func (p *arm64) lowerBEXTR(ctrl, src, dst operand.Op) {
 	d := p.operandReg(dst)
 	if c, ok := p.knownConst(ctrl); ok {
@@ -2618,24 +2715,23 @@ func (p *arm64) lowerBEXTR(ctrl, src, dst operand.Op) {
 		return
 	}
 	c := p.operandReg(ctrl)
-	// Staging order matters here. The value is materialized first, because an
-	// indexed memory source computes its address through scratchAddr and would
-	// otherwise destroy a field already staged there. ctrl is then read twice,
-	// and only after its last read is dst written, so ctrl may alias dst; and
-	// only scratchAddr is reused between the two fields, after the first is
-	// consumed. Every operand therefore survives until it is no longer needed.
+	// The value is materialized first, as an indexed memory source computes its
+	// address through scratchAddr. dst is only written after the last read of
+	// ctrl, which it may alias.
 	if m, ok := src.(operand.Mem); ok {
 		p.emitf("MOVD %s, %s", p.memAsm(m), scratchVal)
 	} else {
 		p.emitf("MOVD %s, %s", p.operandReg(src), scratchVal)
 	}
-	p.emitf("UBFX $0, %s, $8, %s", c, scratchAddr)                 // start = ctrl[7:0]
-	p.emitf("LSR %s, %s, %s", scratchAddr, scratchVal, scratchVal) // value >>= start
-	p.emitf("UBFX $8, %s, $8, %s", c, scratchAddr)                 // len = ctrl[15:8]
-	p.emitf("MOVD $1, %s", d)                                      // ctrl is dead; dst free
-	p.emitf("LSL %s, %s, %s", scratchAddr, d, d)                   // 1 << len
-	p.emitf("SUB $1, %s, %s", d, d)                                // (1<<len)-1
-	p.emitf("AND %s, %s, %s", d, scratchVal, d)                    // dst = value & mask
+	p.emitf("LSR %s, %s, %s", c, scratchVal, scratchVal) // value >> start%64
+	p.emitf("TST $0xc0, %s", c)
+	p.emitf("CSEL EQ, %s, ZR, %s", scratchVal, scratchVal) // nothing if start >= 64
+	p.emitf("UBFX $8, %s, $8, %s", c, scratchAddr)         // len
+	p.emitf("MOVD $-1, %s", d)
+	p.emitf("LSL %s, %s, %s", scratchAddr, d, d) // ones from bit len%64
+	p.emitf("BIC %s, %s, %s", d, scratchVal, d)
+	p.emitf("TST $0xc0, %s", scratchAddr)
+	p.emitf("CSEL EQ, %s, %s, %s", d, scratchVal, d) // all of it if len >= 64
 }
 
 // lowerMULX lowers "MULXQ src, lo, hi" (BMI2, flag-free): the 128-bit product
@@ -3536,7 +3632,7 @@ func shiftExtractFold(nodes []ir.Node) map[int]bool {
 		}
 		movSrc, srcOK := mov.Operands[0].(reg.Register)
 		movTmp, tmpOK := mov.Operands[1].(reg.Register)
-		if !srcOK || !tmpOK || isHighByte(movSrc) || isHighByte(movTmp) {
+		if !srcOK || !tmpOK || !isGPReg(movSrc) || isHighByte(movSrc) || isHighByte(movTmp) {
 			continue
 		}
 		wantShr, wantExt, width := "SHRQ", "MOVBQZX", int64(64)

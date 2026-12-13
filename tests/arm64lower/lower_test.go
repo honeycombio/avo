@@ -609,6 +609,7 @@ func TestOpcodeCoverage(t *testing.T) {
 		{"IncL", IncL, func(x uint64) uint64 { return uint64(uint32(x) + 1) }},
 		// x86 SHLB shifts only the addressed byte and preserves the rest.
 		{"ShlB2", ShlB2, func(x uint64) uint64 { return x&^0xff | (x&0xff)<<2&0xff }},
+		{"ShlB33", ShlB33, func(x uint64) uint64 { return x&^0xff | (x&0xff)<<1&0xff }},
 		// TZCNT is defined for a zero input (returns 64); the lowering matches.
 		{"TzcntQ", TzcntQ, func(x uint64) uint64 { return uint64(bits.TrailingZeros64(x)) }},
 		{"IncQ", IncQ, func(x uint64) uint64 { return x + 1 }},

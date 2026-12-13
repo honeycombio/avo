@@ -86,7 +86,7 @@ func difference(arm64, amd64 []string) string {
 }
 
 // generate returns the programs for each architecture, compiled, and their
-// seeds. Seeds whose program the lowering refuses as a whole are left out.
+// seeds.
 func generate(t *testing.T) (seeds []int64, files map[string]*ir.File) {
 	t.Helper()
 	findForms()
@@ -101,7 +101,7 @@ func generate(t *testing.T) (seeds []int64, files map[string]*ir.File) {
 			s := *seed + int64(i)
 			f, err := lower(newProgram(functionName(s), s, "arm64").Context)
 			if err != nil {
-				t.Logf("seed %d: not lowered: %v", s, err)
+				t.Errorf("seed %d: not lowered: %v", s, err)
 				return
 			}
 			g, err := compileReference(newProgram(functionName(s), s, "amd64").Context)
@@ -121,9 +121,6 @@ func generate(t *testing.T) (seeds []int64, files map[string]*ir.File) {
 			files["amd64"].AddSection(r.amd64)
 			files["arm64"].AddSection(r.arm64)
 		}
-	}
-	if 2*len(seeds) < *numPrograms {
-		t.Fatalf("only %d of %d programs can be lowered", len(seeds), *numPrograms)
 	}
 	return seeds, files
 }

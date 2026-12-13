@@ -87,6 +87,7 @@ var (
 // NewNative builds an instruction written as text for arch, which reads and
 // writes the given registers. They become its operands, reads first.
 func NewNative(arch, text string, reads, writes []operand.Op) (*Instruction, error) {
+	text = strings.TrimRight(strings.ReplaceAll(text, "\t", " "), "; ")
 	i := &Instruction{
 		Opcode:   NativeOpcode,
 		Operands: slices.Concat(reads, writes),
