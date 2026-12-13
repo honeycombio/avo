@@ -2,6 +2,7 @@ package pass
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/honeycombio/avo/gotypes"
 	"github.com/honeycombio/avo/ir"
@@ -23,6 +24,22 @@ func ZeroExtend32BitOutputs(i *ir.Instruction) error {
 			panic("r32 operand should satisfy reg.GP")
 		}
 		i.Outputs[j] = r.As64()
+	}
+	return nil
+}
+
+// ZeroExtendVectorOutputs applies the rule that instructions with a VEX or EVEX
+// prefix clear the rest of a vector register that they write, beyond the 128 or
+// 256 bits of their operand. Otherwise the register could be shared with another
+// whose upper bits are still needed. Legacy SSE instructions keep the rest.
+func ZeroExtendVectorOutputs(i *ir.Instruction) error {
+	if !strings.HasPrefix(i.Opcode, "V") { // only those with such a prefix write vector registers
+		return nil
+	}
+	for j, op := range i.Outputs {
+		if r, ok := op.(reg.Vec); ok {
+			i.Outputs[j] = r.AsZ()
+		}
 	}
 	return nil
 }
@@ -196,12 +213,7 @@ func AllocateRegisters(fn *ir.Function) error {
 
 	// Record register interferences.
 	for _, i := range fn.Instructions() {
-		for _, d := range i.OutputRegisters() {
-			k := d.Kind()
-			out := i.LiveOut.OfKind(k)
-			out.DiscardRegister(d)
-			as[k].AddInterferenceSet(d, out)
-		}
+		separateOutputs(i, as)
 		separateUndefined(i, as)
 		if i.Native != nil {
 			separateOperands(i, as)
@@ -221,6 +233,20 @@ func AllocateRegisters(fn *ir.Function) error {
 	}
 
 	return nil
+}
+
+// separateOutputs records that the registers that i writes interfere with the
+// others that are live after it.
+func separateOutputs(i *ir.Instruction, as map[reg.Kind]*Allocator) {
+	for _, d := range i.OutputRegisters() {
+		if v, ok := d.(reg.Vec); ok && i.Native != nil {
+			d = v.AsZ() // the text may clear the rest, or not
+		}
+		k := d.Kind()
+		out := i.LiveOut.OfKind(k)
+		out.DiscardRegister(d)
+		as[k].AddInterferenceSet(d, out)
+	}
 }
 
 // separateUndefined records that a virtual register that i reads, but nothing has

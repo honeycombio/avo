@@ -1,10 +1,12 @@
 package pass_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/honeycombio/avo/attr"
 	"github.com/honeycombio/avo/build"
+	"github.com/honeycombio/avo/internal/inst"
 	"github.com/honeycombio/avo/ir"
 	"github.com/honeycombio/avo/operand"
 	"github.com/honeycombio/avo/pass"
@@ -434,5 +436,53 @@ func TestVerifyCalls(t *testing.T) {
 				t.Fatalf("got error %v, want error %v", err, c.WantErr)
 			}
 		})
+	}
+}
+
+func TestZeroExtendVectorOutputs(t *testing.T) {
+	x, y, z, k := reg.X1, reg.Y1, reg.Z1, reg.K1
+	mem := operand.Mem{Base: reg.RAX}
+	cases := []struct {
+		Opcode string
+		Output operand.Op
+		Expect operand.Op
+	}{
+		{"VPADDQ", x, z},
+		{"VPADDQ", y, z},
+		{"VPADDQ", z, z},
+		{"VMOVDQU", mem, mem},
+		{"VMOVQ", reg.RAX, reg.RAX},
+		{"VPCMPEQB", k, k},
+		{"PADDQ", x, x},
+		{"MOVOU", x, x},
+	}
+	for _, c := range cases {
+		i := &ir.Instruction{Opcode: c.Opcode, Outputs: []operand.Op{c.Output}}
+		if err := pass.ZeroExtendVectorOutputs(i); err != nil {
+			t.Fatal(err)
+		}
+		if got := i.Outputs[0]; got.Asm() != c.Expect.Asm() {
+			t.Errorf("%s: output %s became %s; expect %s", c.Opcode, c.Output.Asm(), got.Asm(), c.Expect.Asm())
+		}
+	}
+}
+
+// TestZeroExtendVectorOutputsOpcodes checks that the V prefix tells which
+// instructions clear the rest of the vector registers they write.
+func TestZeroExtendVectorOutputsOpcodes(t *testing.T) {
+	for _, i := range inst.Instructions {
+		for _, f := range i.Forms {
+			for _, op := range f.Operands {
+				switch op.Type {
+				case "xmm", "ymm", "zmm":
+				default:
+					continue
+				}
+				clears := f.EncodingType == inst.EncodingTypeVEX || f.EncodingType == inst.EncodingTypeEVEX
+				if op.Action.Write() && clears != strings.HasPrefix(i.Opcode, "V") {
+					t.Errorf("%s %v has encoding type %v", i.Opcode, f.Signature(), f.EncodingType)
+				}
+			}
+		}
 	}
 }
