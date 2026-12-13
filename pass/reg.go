@@ -27,10 +27,86 @@ func ZeroExtend32BitOutputs(i *ir.Instruction) error {
 	return nil
 }
 
+// definedness computes the registers that may have been written before each
+// instruction.
+func definedness(fn *ir.Function) error {
+	is := fn.Instructions()
+
+	// Initialize. Code that cannot be reached would look as if nothing had been
+	// written to the registers it reads, and other registers would replace them.
+	// That would do no harm, but look wrong, so take all to be written there.
+	reachable := reachableInstructions(is)
+	all := reg.NewEmptyMaskSet()
+	for _, i := range is {
+		all.Update(reg.NewMaskSetFromRegisters(i.Registers()))
+	}
+	for _, i := range is {
+		i.Defined = reg.NewEmptyMaskSet()
+		if !reachable[i] {
+			i.Defined = all.Clone()
+		}
+	}
+
+	// Iterative dataflow analysis.
+	for {
+		changes := false
+
+		for _, i := range is {
+			if !reachable[i] {
+				continue
+			}
+			for _, p := range i.Pred {
+				if p == nil || !reachable[p] {
+					continue
+				}
+				changes = i.Defined.Update(p.Defined) || changes
+			}
+			outs := reg.NewMaskSetFromRegisters(i.OutputRegisters())
+			for _, s := range i.Succ {
+				if s == nil {
+					continue
+				}
+				// We avoid tracking in and out separately by directly updating
+				// our successors. The set of defined registers only ever grows,
+				// we don't have to concern ourselves with kills.
+				changes = s.Defined.Update(outs) || changes
+			}
+		}
+
+		if !changes {
+			break
+		}
+	}
+	return nil
+}
+
+// reachableInstructions returns the instructions that control flow can reach from
+// the first one.
+func reachableInstructions(is []*ir.Instruction) map[*ir.Instruction]bool {
+	reachable := map[*ir.Instruction]bool{}
+	var visit []*ir.Instruction
+	if len(is) > 0 {
+		visit = append(visit, is[0])
+	}
+	for len(visit) > 0 {
+		i := visit[len(visit)-1]
+		visit = visit[:len(visit)-1]
+		if i != nil && !reachable[i] {
+			reachable[i] = true
+			visit = append(visit, i.Succ...)
+		}
+	}
+	return reachable
+}
+
 // Liveness computes register liveness.
 func Liveness(fn *ir.Function) error {
 	// Note this implementation is initially naive so as to be "obviously correct".
 	// There are a well-known optimizations we can apply if necessary.
+
+	if err := definedness(fn); err != nil {
+		return err
+	}
 
 	is := fn.Instructions()
 
@@ -43,6 +119,13 @@ func Liveness(fn *ir.Function) error {
 	// Initialize.
 	for _, i := range is {
 		i.LiveIn = reg.NewMaskSetFromRegisters(i.InputRegisters())
+		for id, mask := range i.LiveIn {
+			if id.IsVirtual() && !i.Defined.Has(id) {
+				// Virtual registers that haven't been written to yet aren't
+				// actually live.
+				i.LiveIn.Discard(id, mask)
+			}
+		}
 		i.LiveOut = reg.NewEmptyMaskSet()
 	}
 
@@ -119,6 +202,7 @@ func AllocateRegisters(fn *ir.Function) error {
 			out.DiscardRegister(d)
 			as[k].AddInterferenceSet(d, out)
 		}
+		separateUndefined(i, as)
 		if i.Native != nil {
 			separateOperands(i, as)
 		}
@@ -137,6 +221,23 @@ func AllocateRegisters(fn *ir.Function) error {
 	}
 
 	return nil
+}
+
+// separateUndefined records that a virtual register that i reads, but nothing has
+// written, interferes with the other registers it reads. Its value does not
+// matter, so it is not live before i, but some instructions still need it to be
+// another register. An example is a gather, which merges with its destination and
+// faults if that is also its index or mask.
+func separateUndefined(i *ir.Instruction, as map[reg.Kind]*Allocator) {
+	rs := i.InputRegisters()
+	for _, r := range rs {
+		if !r.ID().IsVirtual() || i.Defined.Has(r.ID()) {
+			continue
+		}
+		others := reg.NewMaskSetFromRegisters(rs).OfKind(r.Kind())
+		others.DiscardRegister(r)
+		as[r.Kind()].AddInterferenceSet(r, others)
+	}
 }
 
 // separateOperands keeps registers of a native instruction apart that liveness

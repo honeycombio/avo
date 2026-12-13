@@ -51,10 +51,10 @@ TEXT ·Zeroing(SB), NOSPLIT, $0-8
 	// Prepare constant registers.
 	MOVQ         $0x0000000000000001, CX
 	VPBROADCASTQ CX, Z2
-	VPXORD       Z3, Z3, Z3
+	VPXORD       Z1, Z1, Z1
 
 	// Summand 1.
-	VPADDD.Z Z3, Z2, K1, Z1
+	VPADDD.Z Z1, Z2, K1, Z1
 	VPADDD   Z0, Z1, Z0
 
 	// Summand 2.
