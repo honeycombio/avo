@@ -115,21 +115,10 @@ type arm64 struct {
 // NewARM64Asm constructs a printer for writing Go arm64 assembly files by
 // lowering an amd64 avo instruction stream. EXPERIMENTAL.
 //
-// Preprocessor directives come with a caveat the caller must satisfy. avo emits
-// them as comments, so they are inert until something rewrites "\t// #" back to
-// "#". This printer resolves GOAMD64 conditionals on the assumption that the
-// rewrite happens to BOTH outputs: only the arm the arm64 build takes is
-// emitted, and any other directive becomes a boundary the flag and constant
-// analyses stop at.
-//
-// If a generator emits directives and the amd64 output is NOT rewritten, the two
-// sides disagree -- amd64 runs both arms of a conditional this printer already
-// resolved -- and nothing here can detect it. Note that klauspost/compress
-// currently applies that rewrite only in s2, which generates amd64 only; zstd,
-// the one generator using -arch amd64,arm64, has no rewrite step and emits no
-// directives. So the assumption holds there by vacuity rather than by
-// construction, and the first directive added to a zstd generator needs the
-// rewrite added with it.
+// Generation also fails on a preprocessor directive, which avo can only hold as
+// a comment that something later turns into code (see checkNoDirective). For code
+// that depends on GOAMD64, write a generic and a BMI2 function instead, or leave
+// the directives out when generating for arm64.
 //
 // An unsupported instruction or operand form aborts generation with a panic
 // rather than emitting assembly that differs from the amd64 original, so a
@@ -1062,13 +1051,12 @@ func checkSingleLine(what, text string) {
 // external-coupling bug, where this printer's model of when a directive is live
 // disagreed with the assembler's, the rewrite's, or a header's -- and it served
 // no generator that uses this lowering: zstd and huff0 emit no directives at
-// all, and s2, which does, is amd64-only.
+// all, and s2 leaves them out when it generates for arm64.
 //
 // Refusing them outright removes that entire class. BMI2 and other GOAMD64
 // variants are still supported through twin FUNCTIONS, which is what the
 // generators here actually use; only inline conditional arms are gone. The
-// evaluator, with every fix review found for it, is preserved on the
-// lizf.arm64-goamd64-directives branch if it is ever wanted back.
+// evaluator is in the history before commit beaa938e, if it is ever wanted back.
 //
 // The file-level #include lines (f.Includes, e.g. textflag.h) are not policed
 // here: they are emitted by the printer itself, identically on both sides, and
@@ -3036,10 +3024,9 @@ func cmovCond(op string) string {
 // instruction is the producer. CMP*/TEST* already emit an unconditional
 // flag-setter and need no mark; a producer whose lowering cannot carry flags
 // (e.g. ORQ/XORQ/shifts) is unsupported and panics rather than let a branch run
-// on stale flags. Reaching a label, an unevaluated preprocessor directive, or
-// the start of the function means the flags cross an edge this printer does not
-// model, and all three panic: a consumer left silently unmarked would branch on
-// whatever NZCV happened to survive.
+// on stale flags. Reaching a label or the start of the function means the flags
+// cross an edge this printer does not model, and both panic: a consumer left
+// silently unmarked would branch on whatever NZCV happened to survive.
 //
 // A single-instruction lookahead is insufficient because x86 permits
 // flag-transparent instructions (a MOV, an LEA) between a producer and the
