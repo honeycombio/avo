@@ -915,7 +915,6 @@ TEXT ·ImulL(SB), NOSPLIT, $0-24
 TEXT ·XchgQ(SB), NOSPLIT, $0-24
 	MOVQ  x+0(FP), AX
 	MOVQ  y+8(FP), CX
-	MOVQ  CX, CX
 	XCHGQ AX, CX
 	MOVQ  AX, ret+16(FP)
 	RET
