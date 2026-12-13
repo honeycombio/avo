@@ -554,6 +554,7 @@ func (p *program) loop() {
 // arguments, records all registers, and overwrites them. So they all have to be
 // loaded again.
 func (p *program) call() {
+	p.MOVQ(slot(p.rand.Intn(numSlots)), reg.RBP) // as if it restored the frame pointer, which avo asks for
 	p.CALL(operand.LabelRef("·callee(SB)"))
 	p.MOVQ(operand.NewParamAddr("st", 0), gp[p.base])
 	p.ADDQ(operand.U32(bufOffset), gp[p.base])
