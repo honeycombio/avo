@@ -179,6 +179,7 @@ func Liveness(fn *ir.Function) error {
 // need to be the frame pointer (see VerifyBasePointer).
 func allocators(fn *ir.Function) (map[reg.Kind]*Allocator, error) {
 	calls := slices.ContainsFunc(fn.Instructions(), isCall)
+	all := has32VectorRegisters(fn)
 	as := map[reg.Kind]*Allocator{}
 	for _, i := range fn.Instructions() {
 		for _, r := range i.Registers() {
@@ -191,7 +192,7 @@ func allocators(fn *ir.Function) (map[reg.Kind]*Allocator, error) {
 				return nil, errors.New("unknown register family")
 			}
 			a, err := NewAllocator(slices.DeleteFunc(f.Registers(), func(r reg.Physical) bool {
-				return calls && (r.Info()&reg.BasePointer) != 0
+				return calls && (r.Info()&reg.BasePointer) != 0 || !all && needsAVX512(r)
 			}))
 			if err != nil {
 				return nil, err
@@ -248,6 +249,9 @@ func AllocateRegisters(fn *ir.Function) error {
 		if err != nil {
 			if k == reg.KindGP && slices.ContainsFunc(fn.Instructions(), isCall) {
 				return fmt.Errorf("function %s: %w (BP is not available, as the function uses CALL)", fn.Name, err)
+			}
+			if k == reg.KindVector && !has32VectorRegisters(fn) {
+				return fmt.Errorf("function %s: %w (vector registers 16 to 31 are not available, as the function uses no AVX-512 instructions)", fn.Name, err)
 			}
 			return err
 		}

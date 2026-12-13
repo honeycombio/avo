@@ -11,6 +11,7 @@ import (
 
 	"github.com/honeycombio/avo/build"
 	"github.com/honeycombio/avo/internal/test"
+	"github.com/honeycombio/avo/ir"
 	"github.com/honeycombio/avo/operand"
 	"github.com/honeycombio/avo/printer"
 	"github.com/honeycombio/avo/reg"
@@ -765,7 +766,8 @@ func TestARM64DirectiveInSkippedTwin(t *testing.T) {
 // harm: an instruction there is assembled by both sides, and because the two
 // architectures rename registers differently, the identical text reads and
 // writes different values on each. It is also invisible to every analysis here,
-// all of which assume a comment carries no code.
+// all of which assume a comment carries no code. Context.Comment splits lines, so
+// this takes a comment made in another way.
 func TestARM64CommentNewlineRejected(t *testing.T) {
 	for _, line := range []string{
 		"benign note\nMOVB R11, (R12)", // injects a live instruction
@@ -776,13 +778,13 @@ func TestARM64CommentNewlineRejected(t *testing.T) {
 			ctx := build.NewContext()
 			ctx.Function("nl")
 			ctx.SignatureExpr("func()")
-			ctx.Comment(line)
 			ctx.RET()
 
 			f, errs := ctx.Result()
 			if errs != nil {
 				t.Fatal(errs)
 			}
+			f.Functions()[0].AddNode(&ir.Comment{Lines: []string{line}})
 			defer func() {
 				r := recover()
 				if r == nil {

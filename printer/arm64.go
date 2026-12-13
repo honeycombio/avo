@@ -963,7 +963,7 @@ func (p *arm64) emitNode(nodes []ir.Node, idx int, a functionAnalysis) {
 		p.ensureclear()
 		checkNoDirective(n)
 		for _, line := range n.Lines {
-			p.Printf("\t// %s\n", line)
+			p.Printf("%s\n", strings.TrimRight("\t// "+line, " "))
 		}
 	case *ir.Instruction:
 		if a.fusedBranch[idx] {
@@ -1094,7 +1094,7 @@ var arm64WritesNZCV = map[string]bool{
 	"MOVD": false, "MOVW": false, "MOVWU": false, "MOVH": false,
 	"MOVHU": false, "MOVB": false, "MOVBU": false,
 	"PRFM":  false, // a hint: no register, memory or flag effects
-	"FMOVD": false, "FMOVQ": false, "VMOV": false, "VEOR": false,
+	"FMOVD": false, "FMOVS": false, "FMOVQ": false, "VMOV": false, "VEOR": false,
 	"FLDPQ": false, "FSTPQ": false,
 	"VCNT": false, "VUADDLV": false,
 	// Test-and-branch: reads one bit of a register directly and writes no
@@ -1723,7 +1723,7 @@ func (p *arm64) lowerMOVQ(ops []operand.Op) {
 		return
 	}
 	if isVec(ops[0]) || isVec(ops[1]) {
-		p.lowerMOVQVec(ops[0], ops[1])
+		p.lowerMoveVec("FMOVD", 8, ops[0], ops[1])
 		return
 	}
 	if isGPReg(ops[0]) && isGPReg(ops[1]) && p.renames != nil &&
@@ -1733,25 +1733,25 @@ func (p *arm64) lowerMOVQ(ops []operand.Op) {
 	p.lowerMove("MOVD", ops[0], ops[1])
 }
 
-// lowerMOVQVec lowers a 64-bit move to or from a vector register. Like x86's,
-// FMOVD clears the upper half of a vector register that it writes.
-func (p *arm64) lowerMOVQVec(src, dst operand.Op) {
+// lowerMoveVec lowers a move of width bytes to or from a vector register. Like
+// those of x86, FMOVD and FMOVS clear the rest of a register that they write.
+func (p *arm64) lowerMoveVec(op string, width int, src, dst operand.Op) {
 	name := func(op operand.Op) string {
 		if m, ok := op.(operand.Mem); ok {
-			return p.memAsmW(m, 8)
+			return p.memAsmW(m, width)
 		}
 		if isVec(op) {
 			return vecAsF(op)
 		}
 		return p.operandReg(op)
 	}
-	p.emitf("FMOVD %s, %s", name(src), name(dst))
+	p.emitf("%s %s, %s", op, name(src), name(dst))
 }
 
 // lowerMoveOrLoad lowers the moves and loads.
 func (p *arm64) lowerMoveOrLoad(i *ir.Instruction, ops []operand.Op) bool {
 	switch i.Opcode {
-	case "MOVQ":
+	case "MOVQ", "MOVD": // MOVD is another name for MOVQ
 		p.lowerMOVQ(ops)
 	case "PREFETCHT0", "PREFETCHT1", "PREFETCHT2", "PREFETCHNTA":
 		p.lowerPrefetch(i.Opcode, ops[0])
@@ -2378,6 +2378,10 @@ func accessWidth(op string) int {
 // to 64 bits, so loads and register-to-register moves use MOVWU (zero-extend);
 // Go arm64 MOVW would sign-extend. Stores write the low 32 bits.
 func (p *arm64) lowerMOVL(src, dst operand.Op) {
+	if isVec(src) || isVec(dst) {
+		p.lowerMoveVec("FMOVS", 4, src, dst)
+		return
+	}
 	if dmem, ok := dst.(operand.Mem); ok {
 		if imm, ok := immAsm(src); ok {
 			p.emitf("MOVD %s, %s", imm, scratchVal)
@@ -3074,8 +3078,8 @@ func (p *arm64) lowerCMOV(i *ir.Instruction) {
 	}
 }
 
-func negImm(imm string) (bool, int) {
-	var v int
+func negImm(imm string) (bool, int64) {
+	var v int64
 	if _, err := fmt.Sscanf(imm, "$%d", &v); err != nil {
 		return false, 0
 	}

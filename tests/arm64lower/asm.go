@@ -999,6 +999,32 @@ func main() {
 		RET()
 	}
 
+	// MovlX: MOVL to and from a vector register in all its forms, and MOVD, which
+	// moves 64 bits even with a 32-bit register.
+	TEXT("MovlX", NOSPLIT, "func(x uint64, p *[10]uint64)")
+	{
+		x, p := GP64(), GP64()
+		Load(Param("x"), x)
+		Load(Param("p"), p)
+		at := func(i int) operand.Mem { return operand.Mem{Base: p, Disp: 8 * i} }
+		v := XMM()
+		for i, load := range []func(){
+			func() { MOVL(x.As32(), v) },
+			func() { MOVL(at(0), v) },
+			func() { MOVD(x.As32(), v) },
+		} {
+			MOVOU(at(0), v)
+			load()
+			MOVOU(v, at(2+2*i))
+		}
+		MOVOU(at(0), v)
+		MOVL(v, at(8))
+		MOVL(v, x.As32())
+		MOVQ(x, at(9))
+		MOVD(v, at(1))
+		RET()
+	}
+
 	// MovqXByte: as a byte extraction that the lowering folds if it is from a
 	// general-purpose register.
 	TEXT("MovqXByte", NOSPLIT, "func(x uint64) uint64")

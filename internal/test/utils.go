@@ -37,7 +37,9 @@ func Assembles(t *testing.T, asm []byte) {
 
 	objfilename := filepath.Join(dir, "asm.o")
 
-	goexec(t, "tool", "asm", "-e", "-o", objfilename, asmfilename)
+	cmd := exec.Command(GoTool(), "tool", "asm", "-e", "-o", objfilename, asmfilename)
+	cmd.Env = append(os.Environ(), "GOARCH=amd64")
+	ExecCommand(t, cmd)
 }
 
 // TempDir creates a temp directory. Returns the path to the directory and a
@@ -91,12 +93,6 @@ func GoTool() string {
 		return path
 	}
 	return "go"
-}
-
-// goexec runs a "go" command and checks the output.
-func goexec(t *testing.T, arg ...string) {
-	t.Helper()
-	Exec(t, GoTool(), arg...)
 }
 
 // Logger builds a logger that writes to the test object.
