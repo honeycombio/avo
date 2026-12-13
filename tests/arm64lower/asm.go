@@ -1860,6 +1860,48 @@ func main() {
 		RET()
 	}
 
+	// CallRegisters calls a function that takes its arguments in registers, each
+	// of which the caller has no more use for and could otherwise do without: AX
+	// is also stored to a slot worth keeping in a register, CX is also a shift
+	// count, and SI also a product that is added.
+	TEXT("CallRegisters", NOSPLIT, "func(x, y, z uint64) uint64")
+	{
+		frame := AllocLocal(8) // the result
+		slot := AllocLocal(8)
+		sum := AllocLocal(8)
+		v := Load(Param("x"), GP64())
+		MOVQ(v, slot)
+		for range 3 {
+			ADDQ(operand.U32(3), slot)
+		}
+		Load(Param("y"), reg.RBX)
+		Load(Param("z"), reg.RSI)
+		MOVQ(reg.RBX, reg.RDX)
+		IMULQ(reg.RBX, reg.RSI)
+		ADDQ(reg.RSI, reg.RDX)
+		MOVQ(reg.RBX, reg.RCX)
+		SHLQ(reg.CL, reg.RDX)
+		MOVQ(reg.RDX, sum)
+		MOVQ(v, reg.RAX)
+		CALL(operand.LabelRef("·mixRegisters(SB)"))
+		MOVQ(frame, reg.RCX)
+		ADDQ(slot, reg.RCX)
+		ADDQ(sum, reg.RCX)
+		Store(reg.RCX, ReturnIndex(0))
+		RET()
+	}
+
+	// mixRegisters returns (AX*31 + CX)*31 + SI in its caller's frame.
+	TEXT("mixRegisters", NOSPLIT, "func() uint64")
+	{
+		IMUL3Q(operand.U32(31), reg.RAX, reg.RAX)
+		ADDQ(reg.RCX, reg.RAX)
+		IMUL3Q(operand.U32(31), reg.RAX, reg.RAX)
+		ADDQ(reg.RSI, reg.RAX)
+		Store(reg.RAX, ReturnIndex(0))
+		RET()
+	}
+
 	Generate()
 }
 

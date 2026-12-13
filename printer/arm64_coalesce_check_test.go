@@ -414,7 +414,8 @@ func (pc *planChecker) step(k int, w checkWorld) (checkWorld, bool) {
 	return nw, true
 }
 
-// call executes a CALL whose callee reads every slot in memory and then
+// call executes a CALL whose callee reads every register, and every slot in
+// memory, and then
 // changes every slot and register.
 func (pc *planChecker) call(k int, w checkWorld) (checkWorld, bool) {
 	nw := checkWorld{vars: maps.Clone(w.vars), locs: maps.Clone(w.locs)}
@@ -430,6 +431,16 @@ func (pc *planChecker) call(k int, w checkWorld) (checkWorld, bool) {
 			return w, false
 		}
 		h = (h ^ ov) * 0x100000001b3
+	}
+	for f := 0; f < numFamilies; f++ {
+		if name, ok := armReg[reg.Index(f)]; ok {
+			ov, rv := w.vars[fmt.Sprintf("f%d", f)], w.locs[name]
+			if ov != rv {
+				pc.bad = fmt.Sprintf("instruction %d (CALL) reads f%d=%d from %s, which holds %d", k, f, ov, name, rv)
+				return w, false
+			}
+			h = (h ^ ov) * 0x100000001b3
+		}
 	}
 	for f := 0; f < numFamilies; f++ {
 		if name, ok := armReg[reg.Index(f)]; ok {

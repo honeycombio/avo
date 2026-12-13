@@ -51,3 +51,13 @@ func TestCallChain(t *testing.T) {
 		}
 	}
 }
+
+func TestCallRegisters(t *testing.T) {
+	for _, c := range [][3]uint64{{0, 0, 0}, {1, 2, 3}, {0x123456789, 17, 0xfedcba987654321}, {1 << 63, 67, 5}} {
+		x, y, z := c[0], c[1], c[2]
+		want := ((x*31+y)*31 + y*z) + (x + 9) + (y+y*z)<<(y&63)
+		if got := CallRegisters(x, y, z); got != want {
+			t.Errorf("CallRegisters(%d, %d, %d) = %#x, want %#x", x, y, z, got, want)
+		}
+	}
+}

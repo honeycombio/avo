@@ -3,7 +3,6 @@ package printer
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 
@@ -22,127 +21,24 @@ import (
 // value in a register across the call without complaint. checkCalls refuses
 // instead. The amd64 printer leaves this to the author, whose own functions may
 // keep to a private convention; calls that return a result in a register do not
-// lower, as it looks like a register that was live across the call. Nor do calls
-// that pass an argument in one: nothing here would keep its value there until
-// the call, and coalescing may remove what looks like a load of no use. That is
-// certain for a callee in the same file, whose registers live on entry are
-// known. For others, a register loaded before the call and never read gives it
-// away, but one that is computed, as by ADDQ, goes unnoticed.
+// lower, as it looks like a register that was live across the call.
+//
+// Nor does avo know of arguments in registers, which such a convention may have.
+// So everything here that removes or renames a register takes a call to read them
+// all (readsFamily, familyEffects): each holds at the call what the x86 program
+// left in it, under the name armReg gives it.
 
 // checkCalls reports whether the calls in f, if any, can be lowered.
-func (p *arm64) checkCalls(f *ir.Function) error {
-	if !hasCall(f.Nodes) {
-		return nil
-	}
-	unread := unreadLoads(f.Nodes)
+func checkCalls(f *ir.Function) error {
 	for _, i := range f.Instructions() {
 		if i.Opcode != "CALL" {
 			continue
 		}
-		target := i.Operands[0].Asm()
-		err := checkCall(f, i)
-		if err == nil {
-			err = p.checkCallee(target)
-		}
-		if r, ok := unread[i]; ok && err == nil {
-			err = fmt.Errorf("%s is loaded before the call but never read: pass arguments in the frame (AllocLocal), or remove the load", r)
-		}
-		if err != nil {
-			return fmt.Errorf("arm64: %s: CALL %s: %w", f.Name, target, err)
+		if err := checkCall(f, i); err != nil {
+			return fmt.Errorf("arm64: %s: CALL %s: %w", f.Name, i.Operands[0].Asm(), err)
 		}
 	}
 	return nil
-}
-
-// checkCallee checks that the function called by target takes no arguments in
-// registers, if it is in this file. Only physical registers can be arguments: a
-// virtual one live on entry is just undefined, as when an instruction replaces
-// part of it.
-func (p *arm64) checkCallee(target string) error {
-	name, _, ok := splitTarget(target)
-	if !ok || p.defined[name] == nil {
-		return nil
-	}
-	callee := p.defined[name]
-	args := reg.NewEmptyMaskSet()
-	// Not LiveIn of the first instruction: a copy of an argument to a virtual
-	// register is pruned if both are allocated the same register.
-	for id, mask := range callee.EntryLive {
-		if id.IsPhysical() {
-			args.Add(id, mask)
-		}
-	}
-	if live := liveRegisters(args, callee.Allocation); len(live) > 0 {
-		return fmt.Errorf("it reads %s from its caller: pass arguments in the frame (AllocLocal)", strings.Join(live, ", "))
-	}
-	return nil
-}
-
-// unreadLoads returns, for each call, a register that was loaded before it and
-// that nothing can read, if there is one. Only moves, LEA and zeroing count:
-// other instructions may have results that are not wanted.
-func unreadLoads(nodes []ir.Node) map[*ir.Instruction]string {
-	g, ok := buildCFG(nodes)
-	if !ok {
-		return nil // only JMP out of the function, which does not lower
-	}
-	found := map[*ir.Instruction]string{}
-	for k, i := range g.ins {
-		r, ok := loadedRegister(i)
-		if !ok {
-			continue
-		}
-		for _, c := range unreadAtCalls(g, k, r) {
-			if _, dup := found[c]; !dup {
-				found[c] = r.Asm()
-			}
-		}
-	}
-	return found
-}
-
-// loadedRegister returns the register i loads, if that is all i does.
-func loadedRegister(i *ir.Instruction) (reg.Register, bool) {
-	n := len(i.Operands)
-	if n < 2 {
-		return nil, false
-	}
-	zero := strings.HasPrefix(i.Opcode, "XOR") && i.Operands[0] == i.Operands[n-1]
-	if !zero && !strings.HasPrefix(i.Opcode, "MOV") && !strings.HasPrefix(i.Opcode, "LEA") {
-		return nil, false
-	}
-	r, ok := i.Operands[n-1].(reg.Register)
-	return r, ok
-}
-
-// unreadAtCalls returns the calls that the value instruction k gives r can
-// reach, or none if something reads it.
-func unreadAtCalls(g cfg, k int, r reg.Register) []*ir.Instruction {
-	names := func(rs []reg.Register) bool {
-		return slices.ContainsFunc(rs, func(s reg.Register) bool { return s.ID() == r.ID() })
-	}
-	var calls []*ir.Instruction
-	seen := make([]bool, len(g.ins))
-	work := slices.Clone(g.succ[k])
-	for len(work) > 0 {
-		j := work[len(work)-1]
-		work = work[:len(work)-1]
-		if seen[j] {
-			continue
-		}
-		seen[j] = true
-		i := g.ins[j]
-		switch {
-		case names(i.InputRegisters()):
-			return nil
-		case i.Opcode == "CALL":
-			calls = append(calls, i)
-		case names(i.OutputRegisters()):
-		default:
-			work = append(work, g.succ[j]...)
-		}
-	}
-	return calls
 }
 
 func checkCall(f *ir.Function, i *ir.Instruction) error {

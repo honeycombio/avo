@@ -9804,11 +9804,13 @@ TEXT ·CallMove(SB), NOSPLIT, $48-48
 
 callMoveLoop:
 	MOVD n+16(FP), R1
-	MOVD R19, 8(RSP)
+	MOVD R19, R0
+	MOVD R0, 8(RSP)
 	MOVD src+8(FP), R2
 	MOVD R2, 16(RSP)
 	MOVD R1, 24(RSP)
-	ADD  R1, R19, R19
+	ADD  R1, R0, R0
+	MOVD R0, R19
 	MOVD R19, 32(RSP)
 	MOVD R20, 48(RSP)
 	CALL runtime·memmove(SB)
@@ -9861,4 +9863,40 @@ callChainInner:
 	MOVD R16, 32(RSP)
 	BNE  callChainLoop
 	MOVD R19, ret+24(FP)
+	RET
+
+// func CallRegisters(x uint64, y uint64, z uint64) uint64
+TEXT ·CallRegisters(SB), NOSPLIT, $24-32
+	MOVD x+0(FP), R0
+	MOVD R0, R19
+	ADD  $0x00000003, R19, R19
+	ADD  $0x00000003, R19, R19
+	ADD  $0x00000003, R19, R19
+	MOVD y+8(FP), R3
+	MOVD z+16(FP), R5
+	MOVD R3, R2
+	MUL  R3, R5, R5
+	ADD  R5, R2, R2
+	MOVD R3, R1
+	LSL  R1, R2, R2
+	MOVD R2, 24(RSP)
+	MOVD R19, 16(RSP)
+	CALL ·mixRegisters(SB)
+	MOVD 16(RSP), R19
+	MOVD 8(RSP), R1
+	ADD  R19, R1, R1
+	MOVD 24(RSP), R16
+	ADD  R16, R1, R1
+	MOVD R1, ret+24(FP)
+	RET
+
+// func mixRegisters() uint64
+TEXT ·mixRegisters(SB), NOSPLIT, $0-8
+	MOVD $31, R16
+	MUL  R16, R0, R0
+	ADD  R1, R0, R0
+	MOVD $31, R16
+	MUL  R16, R0, R0
+	ADD  R5, R0, R0
+	MOVD R0, ret+0(FP)
 	RET

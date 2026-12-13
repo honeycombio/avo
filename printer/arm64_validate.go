@@ -346,7 +346,8 @@ func (v *validator) transfer(k int, in valState) (valState, error) {
 	return v.write(k, e, in, slotDef, cp), nil
 }
 
-// call applies a CALL. The callee may read every slot, from its home, and gives
+// call applies a CALL. The callee may read every register family, from the
+// register of its own, and every slot, from its home, and gives
 // every register and slot a new value: for the register families an undefined
 // one, as at entry, and for the slots one that only their homes hold.
 func (v *validator) call(s callSpill, in valState) (valState, error) {
@@ -360,6 +361,9 @@ func (v *validator) call(s callSpill, in valState) (valState, error) {
 	out := make(valState, len(in))
 	for f := 0; f < numFamilies; f++ {
 		if name, ok := armReg[reg.Index(f)]; ok {
+			if in[v.locIdx[name]]&(1<<f) == 0 {
+				return nil, fmt.Errorf("family %d may be an argument, but %s does not hold it", f, name)
+			}
 			out[v.locIdx[name]] = 1 << f
 		}
 	}

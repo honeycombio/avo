@@ -50,8 +50,8 @@ import (
 //
 // A definition nothing reads may vanish: a web whose only instruction is a load
 // from its slot is coalesced, and the load is a self-move. Registers carry no
-// results out of an ABI0 function, so no caller can observe the difference, and no
-// arguments into one: checkCalls refuses calls that look as if they did.
+// results out of an ABI0 function, so no caller can observe the difference. A
+// callee could, so a CALL reads every register.
 
 // coalescePlan maps a node index to the renamed register families at that
 // instruction: family (x86 physical index) to arm64 register.
@@ -140,11 +140,6 @@ func (c *coalescer) effects(excluded map[int]bool) {
 	c.defs = make([]uint16, c.n)
 	c.bad = make([]uint16, c.n)
 	for k, ins := range c.g.ins {
-		if ins.Opcode == "CALL" {
-			// Overwrites every register, whatever is then read of them.
-			c.defs[k], c.bad[k] = 1<<numFamilies-1, 1<<numFamilies-1
-			continue
-		}
 		e := familyEffects(ins)
 		c.uses[k], c.defs[k] = e.uses, e.defs
 		c.bad[k] = e.implicit | e.high
@@ -510,9 +505,13 @@ type famEffects struct {
 // register, and a conditional write keeps all of it when it does not happen:
 // both count as reads of the old value too. An explicit register the
 // instruction database lists as neither read nor written is taken as read,
-// the conservative reading.
+// the conservative reading. A CALL may read any register and overwrites all.
 func familyEffects(ins *ir.Instruction) famEffects {
 	var e famEffects
+	if ins.Opcode == "CALL" {
+		all := uint16(1<<numFamilies-1) &^ (1 << reg.RSP.PhysicalIndex())
+		return famEffects{uses: all, defs: all, implicit: all}
+	}
 	for _, op := range ins.Operands {
 		for _, r := range operand.Registers(op) {
 			if f := coalesceFamily(r); f >= 0 {

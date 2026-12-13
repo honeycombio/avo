@@ -11328,3 +11328,34 @@ callChainInner:
 	MOVQ (SP), AX
 	MOVQ AX, ret+24(FP)
 	RET
+
+// func CallRegisters(x uint64, y uint64, z uint64) uint64
+TEXT ·CallRegisters(SB), NOSPLIT, $24-32
+	MOVQ  x+0(FP), AX
+	MOVQ  AX, 8(SP)
+	ADDQ  $0x00000003, 8(SP)
+	ADDQ  $0x00000003, 8(SP)
+	ADDQ  $0x00000003, 8(SP)
+	MOVQ  y+8(FP), BX
+	MOVQ  z+16(FP), SI
+	MOVQ  BX, DX
+	IMULQ BX, SI
+	ADDQ  SI, DX
+	MOVQ  BX, CX
+	SHLQ  CL, DX
+	MOVQ  DX, 16(SP)
+	CALL  ·mixRegisters(SB)
+	MOVQ  (SP), CX
+	ADDQ  8(SP), CX
+	ADDQ  16(SP), CX
+	MOVQ  CX, ret+24(FP)
+	RET
+
+// func mixRegisters() uint64
+TEXT ·mixRegisters(SB), NOSPLIT, $0-8
+	IMUL3Q $0x0000001f, AX, AX
+	ADDQ   CX, AX
+	IMUL3Q $0x0000001f, AX, AX
+	ADDQ   SI, AX
+	MOVQ   AX, ret+0(FP)
+	RET

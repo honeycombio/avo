@@ -741,7 +741,7 @@ func (p *arm64) function(f *ir.Function, twins map[string]twinPair) {
 		return
 	}
 	name := arm64Name(f.Name)
-	if err := p.checkCalls(f); err != nil {
+	if err := checkCalls(f); err != nil {
 		p.AddError(err)
 		return
 	}
@@ -3792,8 +3792,11 @@ func isFullGP(op operand.Op) bool {
 
 // readsFamily reports whether ins reads any register of the given family,
 // including through a memory operand's base or index and through implicit
-// operands.
+// operands. The callee of a CALL may read any.
 func readsFamily(ins *ir.Instruction, family int) bool {
+	if ins.Opcode == "CALL" {
+		return true
+	}
 	for _, r := range ins.InputRegisters() {
 		if regFamily(r) == family {
 			return true
