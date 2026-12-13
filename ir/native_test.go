@@ -126,6 +126,10 @@ func TestNewNative(t *testing.T) {
 		{"NamedPredicateCounter", "arm64", "PPTRUE PN8.D", nil, nil, "names register PN8"},
 		{"NamedAMD64", "amd64", "MOVOU X3, (%0)", ops{reg.RAX}, nil, "names register X3"},
 		{"NamedIndexAMD64", "amd64", "MOVQ (%0)(CX*1), %1", ops{reg.RAX}, ops{reg.RBX}, "names register CX"},
+		{"RangeAMD64", "amd64", "V4FMADDPS (%0), [%1-%2], %3", ops{reg.RAX, reg.Z0, reg.Z3, reg.Z4}, ops{reg.Z4}, "uses registers between"},
+		{"SpacedRangeAMD64", "amd64", "V4FMADDPS (%0), [%1 - %2], %3", ops{reg.RAX, reg.Z0, reg.Z3, reg.Z4}, ops{reg.Z4}, "uses registers between"},
+		{"RangeARM64", "arm64", "VLD1 (%0), [%1.B16-%2.B16]", ops{reg.RAX}, ops{reg.X0, reg.X3}, "uses registers between"},
+		{"NegativeOffset", "arm64", "VST1.P [%0.B16, %1.B16], 32(%2); MOVD -8(%2), %4", ops{reg.X0, reg.X1, reg.RAX}, ops{reg.RAX, reg.RBX}, ""},
 		{"UnusedOperand", "arm64", "MOVD %0, (%0)", ops{reg.RAX, reg.RBX}, nil, "%1 is not used"},
 	}
 	for _, c := range cases {

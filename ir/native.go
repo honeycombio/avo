@@ -75,6 +75,9 @@ var (
 	registerPair = regexp.MustCompile(`\((R[0-9]+, *R[0-9]+)\)`)
 	listedNumber = regexp.MustCompile(`\b[VR]([0-9]+)`)
 
+	// A range of registers, as in "V4FMADDPS (%0), [%1-%2], %3".
+	registerRange = regexp.MustCompile(`\[[^\]]*%[^\]]*-[^\]]*\]`)
+
 	// Instructions that move the stack pointer, and assembler directives.
 	nativeStack     = regexp.MustCompile(`^((PUSH|POP)[AF]?[WLQ]?|ADJSP|ENTER|LEAVE[WLQ]?)$`)
 	nativeDirective = regexp.MustCompile(`^(TEXT|DATA|GLOBL|FUNCDATA|PCDATA)$`)
@@ -194,6 +197,9 @@ func (n *Native) checkStatements() error {
 
 // checkPlaceholders checks that the text names registers only as operands.
 func (n *Native) checkPlaceholders(ops []reg.Register) error {
+	if m := registerRange.FindString(n.Text); m != "" {
+		return fmt.Errorf("%s uses registers between the two it names, which the register allocator would not see", m)
+	}
 	var used []reg.Register
 	for _, m := range placeholder.FindAllStringSubmatch(n.Text, -1) {
 		idx := index(m[2])
