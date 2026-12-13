@@ -11,6 +11,7 @@ import (
 func main() {
 	TEXT("Restored", 0, "func(x uint64) uint64")
 	Doc("Restored returns x + 1, and calls goBlock after using the base pointer register.")
+	NoLocalPointers()
 	frame := AllocLocal(8)
 	MOVQ(reg.RBP, frame)
 	MOVQ(Load(Param("x"), GP64()), reg.RBP)
