@@ -18,6 +18,9 @@ import (
 // and crash the program if it is anything else. That the register is restored when
 // the function returns does not help during the call.
 //
+// It has to be saved again after each CALL, as the stack may have moved. This does
+// not detect an older value.
+//
 // Assembly does not need it, so calls of functions in this file are fine unless
 // those in turn call others. Loading the register from the stack counts as
 // restoring it. Virtual registers need no check: AllocateRegisters does not use
@@ -28,7 +31,7 @@ func VerifyBasePointer(f *ir.File) error {
 	internal := callsWithinFile(f)
 	for _, fn := range f.Functions() {
 		if call := reachedWithoutFramePointer(fn, internal); call != nil {
-			return fmt.Errorf("function %s: CALL %s: BP may not hold the frame pointer, which a Go function needs; save it to memory from AllocLocal before its first use, and load it before the call",
+			return fmt.Errorf("function %s: CALL %s: BP may not hold the frame pointer, which a Go function needs; save it to memory from AllocLocal before overwriting it, again after each CALL, and load it before the next",
 				fn.Name, call.Operands[0].Asm())
 		}
 	}
