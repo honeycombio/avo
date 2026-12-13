@@ -1,14 +1,17 @@
 package build
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime/pprof"
+	"slices"
 	"strings"
 
 	"github.com/honeycombio/avo/pass"
@@ -60,6 +63,7 @@ type Flags struct {
 	cpuprof        *outputValue
 	pkg            string
 	arch           string
+	only           string // the one of the architectures in arch to generate, if set
 	arm64BMI2      bool
 	arm64PromoSlot bool
 	arm64VecPair   bool
@@ -79,7 +83,8 @@ var archPrinter = map[string]printer.Builder{
 
 // NewFlags initializes avo flags for the given FlagSet.
 func NewFlags(fs *flag.FlagSet) *Flags {
-	f := &Flags{}
+	f := &Flags{only: os.Getenv(onlyArchEnv)}
+	_ = os.Unsetenv(onlyArchEnv) // it is not for other programs that this one may run
 
 	f.errout = newOutputValue(os.Stderr)
 	fs.Var(f.errout, "log", "diagnostics output")
@@ -146,22 +151,74 @@ func (f *Flags) Config() *Config {
 	return cfg
 }
 
-// target returns the one GOARCH the flags ask for.
-func (f *Flags) target() (string, error) {
+// targets returns the architectures the flags ask for.
+func (f *Flags) targets() ([]string, error) {
 	if f.arch == "" {
 		if f.arm64.filename == "" {
-			return "amd64", nil
+			return []string{"amd64"}, nil
 		}
-		if f.goasm.filename == "" {
-			return "", errors.New("Target needs -arch arm64 rather than -arm64: without -out, avo also writes amd64 assembly to standard output")
+		return nil, errors.New("Target needs -arch rather than -arm64")
+	}
+	var archs []string
+	for _, arch := range f.archs() {
+		if _, ok := archPrinter[arch]; !ok {
+			return nil, fmt.Errorf("-arch %q not supported (have amd64, arm64)", arch)
 		}
-		return "", errors.New("Target needs one architecture per run; -out and -arm64 ask for two")
+		archs = append(archs, arch)
 	}
-	arch := strings.TrimSpace(f.arch)
-	if _, ok := archPrinter[arch]; !ok {
-		return "", fmt.Errorf("Target needs one architecture per run (amd64 or arm64), not -arch %q", f.arch)
+	if len(archs) == 0 {
+		return nil, fmt.Errorf("no architecture in -arch %q", f.arch)
 	}
-	return arch, nil
+	return archs, nil
+}
+
+// archs returns the architectures in -arch that are to be generated.
+func (f *Flags) archs() []string {
+	var archs []string
+	for _, arch := range strings.Split(f.arch, ",") {
+		arch = strings.TrimSpace(arch)
+		if arch != "" && !slices.Contains(archs, arch) {
+			archs = append(archs, arch)
+		}
+	}
+	if slices.Contains(archs, f.only) {
+		return []string{f.only}
+	}
+	return archs
+}
+
+// onlyArchEnv is the environment variable with which runForEach has the program
+// generate one of the architectures in -arch.
+const onlyArchEnv = "AVO_ONLY_ARCH"
+
+// runForEach runs this program again for each architecture, with the same
+// arguments. Both runs write the same stubs, so those have to be equal.
+func (f *Flags) runForEach(archs []string) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	var stubs []byte
+	for n, arch := range archs {
+		cmd := exec.Command(exe, os.Args[1:]...)
+		cmd.Env = append(os.Environ(), onlyArchEnv+"="+arch)
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("generating %s: %w", arch, err)
+		}
+		if f.stubs.filename == "" || f.stubs.filename == "-" {
+			continue
+		}
+		b, err := os.ReadFile(f.stubs.filename)
+		if err != nil {
+			return err
+		}
+		if n > 0 && !bytes.Equal(b, stubs) {
+			return fmt.Errorf("stubs for %s and %s differ: declare the same functions for both, or run the generator for each with its own -stubs", archs[0], arch)
+		}
+		stubs = b
+	}
+	return nil
 }
 
 // archPasses builds one output pass per GOARCH listed in -arch, deriving the
@@ -169,11 +226,7 @@ func (f *Flags) target() (string, error) {
 func (f *Flags) archPasses(pc printer.Config) []pass.Interface {
 	base := f.goasm.filename
 	var passes []pass.Interface
-	for _, arch := range strings.Split(f.arch, ",") {
-		arch = strings.TrimSpace(arch)
-		if arch == "" {
-			continue
-		}
+	for _, arch := range f.archs() {
 		build, ok := archPrinter[arch]
 		if !ok {
 			panic(fmt.Sprintf("avo: -arch %q not supported (have amd64, arm64)", arch))

@@ -57,19 +57,29 @@ func Generate() {
 }
 
 // Target returns the architecture being generated, "amd64" or "arm64", so that
-// a generator can contain code for only one of them. It parses the command
-// line, so declare any flags of your own first, and needs a run of the
-// generator for each architecture: "-arch amd64", then "-arch arm64".
+// a generator can contain code for only one of them.
+//
+// Avo programs describe one architecture at a time. If -arch lists more than
+// one, Target does not return, but runs the program again for each. So call it
+// before doing anything that should not be repeated. It parses the command line,
+// so declare any flags of your own first.
 func Target() string {
 	if !flag.Parsed() {
 		flag.Parse()
 	}
-	arch, err := flags.target()
+	archs, err := flags.targets()
+	if err == nil && len(archs) == 1 {
+		return archs[0]
+	}
+	if err == nil {
+		err = flags.runForEach(archs)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "avo:", err)
 		os.Exit(1)
 	}
-	return arch
+	os.Exit(0)
+	return ""
 }
 
 // AMD64 adds an instruction written as Go amd64 assembly, for those avo does

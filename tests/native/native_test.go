@@ -9,8 +9,7 @@ import (
 	"testing"
 )
 
-//go:generate go run asm.go -arch amd64 -out native.s -stubs stub.go
-//go:generate go run asm.go -arch arm64 -out native.s
+//go:generate go run asm.go -arch amd64,arm64 -out native.s -stubs stub.go
 
 func TestFill(t *testing.T) {
 	const v = 0x0123456789abcdef
