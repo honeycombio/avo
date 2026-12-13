@@ -16,7 +16,7 @@
 * **Generation of stub files** to interface with your Go package
 * **arm64 output (experimental)**: `-arch amd64,arm64` also lowers the program to Go arm64 assembly, so one generator serves both architectures. Where they should differ, test `Target()` and use `ARM64` or `AMD64` to write that architecture's own instructions
 
-This is a fork of [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo). Please [report problems with it here](https://github.com/honeycombio/avo/issues), not there.
+This is a soft fork of [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo). Please [report problems with it here](https://github.com/honeycombio/avo/issues), not there.
 
 For more about `avo`:
 
@@ -244,7 +244,7 @@ See the [full list of projects using `avo`](doc/adopters.md).
 Contributions to `avo` are welcome:
 
 * Feedback from using `avo` in a real project is incredibly valuable. Consider [porting an existing project to `avo`](https://github.com/mmcloughlin/avo/issues/40).
-* [Report problems with this fork](https://github.com/honeycombio/avo/issues/new) here, even if [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo) may have them too.
+* [Report problems with this soft fork](https://github.com/honeycombio/avo/issues/new) here, even if [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo) may have them too.
 * Pull requests accepted. Take a look at outstanding issues [here](https://github.com/honeycombio/avo/issues) and [upstream](https://github.com/mmcloughlin/avo/issues) for ideas.
 * Join us in the [#assembly](https://gophers.slack.com/archives/C6WDZJ70S) channel of [Gophers Slack](https://invite.slack.golangbridge.org/).
 
