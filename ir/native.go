@@ -67,7 +67,7 @@ var (
 	nativeCompare  = regexp.MustCompile(`^CMP[PS][SD]$`) // the last is the predicate
 	nativeGather   = regexp.MustCompile(`^VP?GATHER[DQ](PS|PD|D|Q)$`)
 	nativeScatter  = regexp.MustCompile(`^VP?SCATTER[DQ](PS|PD|D|Q)$`)
-	nativeSwap     = regexp.MustCompile(`^CASP?(A|L|AL)?[BHWD]$`)
+	nativeSwap     = regexp.MustCompile(`^CASP?(A|L|AL)?[BHWD]$`) // only reads the last
 
 	// Lists of arm64 vector registers and the pairs of CASP, which must be
 	// consecutive, once their registers are filled in.
@@ -256,8 +256,10 @@ func (n *Native) checkWriteback(ops, writes []reg.Register) error {
 // the register allocator would take them to hold nothing beforehand, and could
 // use them for something else.
 //
-// Those are the registers that form an address and all operands but the last.
-// The last may be read too, as by BFI or ADDQ, which only the author knows.
+// Those are the registers that form an address and all operands but the last,
+// and the last too if the instruction is known not to write it, as for CMP.
+// Otherwise the last may be read too, as by BFI or ADDQ, which only the author
+// knows.
 func (n *Native) checkReads(reads, writes []reg.Register) error {
 	ops := slices.Concat(reads, writes)
 	set := map[reg.ID]bool{}
@@ -332,8 +334,8 @@ func (n *Native) results(s string) []string {
 }
 
 // sources returns the operands that an instruction reads for certain: all but
-// the last. It returns none if the result is a constant whatever they hold, as
-// for "VEOR %0.B16, %0.B16, %0.B16".
+// the last, and that too if it is not a result. It returns none if the result is
+// a constant whatever they hold, as for "VEOR %0.B16, %0.B16, %0.B16".
 func (n *Native) sources(s string) string {
 	op, list, last := splitOperands(s)
 	if strings.HasPrefix(op, "MULX") && len(list) == 2 {
@@ -341,6 +343,9 @@ func (n *Native) sources(s string) string {
 	}
 	if n.constant(s, op, list, last) {
 		return ""
+	}
+	if !slices.Contains(n.results(s), last) {
+		list = append(list, last)
 	}
 	return strings.Join(list, ", ")
 }

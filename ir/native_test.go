@@ -64,10 +64,15 @@ func TestNewNative(t *testing.T) {
 		{"LaneNotWritten", "arm64", "VMOV %0, %1.D[1]", ops{reg.RAX, reg.X1}, nil, "writes %1, so it must be"},
 		{"LaterDestinationNotWritten", "arm64", "CMP $1, %0; CSINC EQ, %0, %0, %0", ops{reg.RAX}, nil, "writes %0, so it must be"},
 		{"Compare", "arm64", "CMP %0, %1", ops{reg.RAX, reg.RBX}, nil, ""},
+		{"CompareNotRead", "arm64", "CMP %0, %1", ops{reg.RAX}, ops{reg.RBX}, "reads %1, so it must be"},
+		{"CompareThenWriteNotRead", "arm64", "CMP $1, %0; CSET EQ, %0", nil, ops{reg.RAX}, "reads %0, so it must be"},
+		{"CompareThenWrite", "arm64", "CMP $1, %0; CSET EQ, %0", ops{reg.RAX}, ops{reg.RAX}, ""},
+		{"CompareWrittenEarlier", "arm64", "MOVD (%0), %1; CMP $1, %1; CSET EQ, %1", ops{reg.RAX}, ops{reg.RBX}, ""},
 		{"CompareFloat", "arm64", "FCMPD %F0, %F1", ops{reg.X0, reg.X1}, nil, ""},
 		{"ZeroCacheLine", "arm64", "DC ZVA, %0", ops{reg.RAX}, nil, ""},
 		{"CompareAndSwap", "arm64", "CASALD %0, (%1), %2", ops{reg.RAX, reg.RBX, reg.RCX}, ops{reg.RAX}, ""},
 		{"CompareAndSwapNotWritten", "arm64", "CASALD %0, (%1), %2", ops{reg.RAX, reg.RBX, reg.RCX}, nil, "writes %0, so it must be"},
+		{"CompareAndSwapNewNotRead", "arm64", "CASALD %0, (%1), %3", ops{reg.RAX, reg.RBX}, ops{reg.RAX, reg.RCX}, "reads %3, so it must be"},
 		{"StoreIndexedAMD64", "amd64", "MOVQ %0, 8(%1)(%2*8)", ops{reg.RAX, reg.RBX, reg.RCX}, nil, ""},
 		{"GatherMaskNotWrittenAMD64", "amd64", "VPGATHERDD %0, (%1)(%2*4), %3", ops{reg.X0, reg.RAX, reg.X1}, ops{reg.X2}, "writes %0, so it must be"},
 		{"Align", "arm64", "PCALIGN $32", nil, nil, "avo's PCALIGN"},
@@ -180,6 +185,32 @@ func TestNativeResults(t *testing.T) {
 				if _, err := ir.NewNative("amd64", text, reads, slices.Delete(slices.Clone(writes), k, k+1)); err == nil {
 					t.Errorf("%s: accepted without write %d of %d", text, k, len(writes))
 				}
+			}
+		}
+	}
+	if checked == 0 {
+		t.Error("checked nothing")
+	}
+}
+
+// TestNativeLastRead checks, for every form of every amd64 instruction that only
+// reads its last operand, that a register there has to be among the reads.
+func TestNativeLastRead(t *testing.T) {
+	gps := []operand.Op{reg.RAX, reg.RBX, reg.RCX, reg.RDX, reg.RSI, reg.RDI}
+	checked := 0
+	for _, i := range inst.Instructions {
+		for _, f := range i.Forms {
+			last := len(f.Operands) - 1
+			text, writes := nativeForm(i.Opcode, f, gps)
+			if last < 0 || f.Operands[last].Action != inst.R || !strings.HasSuffix(text, fmt.Sprintf(" %%%d", last)) {
+				continue
+			}
+			if _, err := ir.NewNative("amd64", text, gps[:last+1], writes); err != nil {
+				continue // refused for another reason
+			}
+			checked++
+			if _, err := ir.NewNative("amd64", text, gps[:last], append(slices.Clone(gps[last:last+1]), writes...)); err == nil {
+				t.Errorf("%s: accepted with operand %d only written", text, last)
 			}
 		}
 	}
