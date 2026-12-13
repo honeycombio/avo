@@ -16,6 +16,8 @@
 * **Generation of stub files** to interface with your Go package
 * **arm64 output (experimental)**: `-arch amd64,arm64` also lowers the program to Go arm64 assembly, so one generator serves both architectures. Where they should differ, test `Target()` and use `ARM64` or `AMD64` to write that architecture's own instructions
 
+This is a soft fork of [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo). Please [report problems with it here](https://github.com/honeycombio/avo/issues), not there.
+
 For more about `avo`:
 
 * Introductory talk ["Better `x86` Assembly Generation with Go"](https://www.youtube.com/watch?v=6Y5CZ7_tyA4) at [dotGo 2019](https://2019.dotgo.eu/) ([slides](https://speakerdeck.com/mmcloughlin/better-x86-assembly-generation-with-go))
@@ -242,8 +244,8 @@ See the [full list of projects using `avo`](doc/adopters.md).
 Contributions to `avo` are welcome:
 
 * Feedback from using `avo` in a real project is incredibly valuable. Consider [porting an existing project to `avo`](https://github.com/mmcloughlin/avo/issues/40).
-* [Submit bug reports](https://github.com/mmcloughlin/avo/issues/new) to the issues page.
-* Pull requests accepted. Take a look at outstanding [issues](https://github.com/mmcloughlin/avo/issues) for ideas (especially the ["good first issue"](https://github.com/mmcloughlin/avo/labels/good%20first%20issue) label).
+* [Report problems with this soft fork](https://github.com/honeycombio/avo/issues/new) here, even if [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo) may have them too.
+* Pull requests accepted. Take a look at outstanding issues [here](https://github.com/honeycombio/avo/issues) and [upstream](https://github.com/mmcloughlin/avo/issues) for ideas.
 * Join us in the [#assembly](https://gophers.slack.com/archives/C6WDZJ70S) channel of [Gophers Slack](https://invite.slack.golangbridge.org/).
 
 ## Credits
