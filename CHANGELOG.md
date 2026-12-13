@@ -34,7 +34,7 @@ The first release of this soft fork. It adds arm64 output, and fixes bugs that c
 * `InternalFunction` makes a function without a Go declaration, for use by other assembly in the same file. Thanks to Garrett Bodley. (#30)
 * Tail calls. `JMP(LabelRef("·f(SB)"))` jumps to another function, which returns to the caller. avo prints it as `RET ·f(SB)`, which releases the frame first. (#30)
 * `MOVL` to and from vector registers. (#28)
-* `Component.Addr` and `MustAddr` return the address of a parameter or field of any type, such as an array. Thanks to Michael McLoughlin. (#30)
+* `Component.Addr` and `MustAddr` return the address of a parameter or field of any type, such as an array. Other implementations of the `gotypes.Component` interface need these methods too. Thanks to Michael McLoughlin. (#30)
 * `reg.VecRegisters` returns the first vector registers of a width. Thanks to BobDu. (#30)
 * Gathers and scatters without a base register, as in `VPGATHERQQ Y1, (Y0*1), Y2`. Thanks to Vaughn Iverson. (#17)
 * `PCALIGN`, with alignments from 8 to 2048. A label directly on a `PCALIGN` is an error, since Go's assembler mishandles jumps to it. Emit the `PCALIGN` before the label.
@@ -61,6 +61,7 @@ The first release of this soft fork. It adds arm64 output, and fixes bugs that c
 * `MOVL` from a register to itself, and `MOVQ` from a vector register to itself, were removed, although they clear the rest of the register. The register allocator can create such a move from one between two virtual registers. They are now removed only if that makes no difference. (#7, #13, #29)
 * Masked instructions whose sources are the same register, such as `VPSUBB X1, X1, K1, X2`, were treated as reading nothing. The mask, or the destination when merging, could be overwritten before them. (#7)
 * `AESDEC`, `AESDECLAST` and `PSIGNB`/`W`/`D` were not known to read their destination, nor `CMPXCHGB`/`W`/`L`/`Q` to use the accumulator. Those registers could be overwritten before them. (#7)
+* `XCHGL` of a virtual register with itself did not clear the upper half of the register if that was `AX`. (#31)
 * Of two moves from a register to itself in a row, only the first was removed. (#13)
 * A jump to the next label is also removed if there is a comment or a `PCALIGN` between.
 
@@ -68,3 +69,4 @@ The first release of this soft fork. It adds arm64 output, and fixes bugs that c
 
 * The arm64 lowering is tested by running the same functions on both architectures, including random programs. `klauspost/compress` is generated and tested on arm64 in CI.
 * The inputs and outputs of about 2,540 amd64 instruction forms are checked against the CPU.
+* Random programs with virtual registers are compared on the CPU with the same programs using fixed ones. (#32)

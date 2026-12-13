@@ -33,7 +33,7 @@ _Note: APIs subject to change while `avo` is still in an experimental phase. You
 Install `avo` with `go get`:
 
 ```
-$ go get -u github.com/honeycombio/avo
+$ go get github.com/honeycombio/avo/build
 ```
 
 `avo` assembly generators are pure Go programs. Here's a function that adds two `uint64` values:
