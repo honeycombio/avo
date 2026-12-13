@@ -42,3 +42,16 @@ TEXT ·AddSubPairsNoBase(SB), $0-8
 	KXNORB      K0, K0, K1
 	VPSCATTERQQ Y3, K1, 8(Y0*1)
 	RET
+
+// func GatherNoBase(addrs *[4]uintptr, dst *[4]uint64)
+// Requires: AVX, AVX2
+TEXT ·GatherNoBase(SB), $0-16
+	MOVQ       addrs+0(FP), AX
+	VMOVDQU    (AX), Y0
+	VPCMPEQD   Y1, Y1, Y1
+	VPXOR      Y2, Y2, Y2
+	VPGATHERQQ Y1, (Y0*1), Y2
+	MOVQ       dst+8(FP), AX
+	VMOVDQU    Y2, (AX)
+	VZEROUPPER
+	RET

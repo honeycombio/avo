@@ -7,3 +7,6 @@ func AddSubPairs(a *[8]int64)
 
 // Destructively Add/Subtract successive pairs
 func AddSubPairsNoBase(a *[8]int64)
+
+// GatherNoBase loads from each address
+func GatherNoBase(addrs *[4]uintptr, dst *[4]uint64)

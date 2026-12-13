@@ -2,6 +2,7 @@ package issue193
 
 import (
 	"testing"
+	"unsafe"
 
 	"golang.org/x/sys/cpu"
 )
@@ -26,5 +27,23 @@ func TestAddSubs(t *testing.T) {
 	AddSubPairsNoBase(&val)
 	if val != out {
 		t.Errorf("Bad result %v", val)
+	}
+}
+
+// table is a global, as its address must not change.
+var table = [4]uint64{10, 20, 30, 40}
+
+func TestGatherNoBase(t *testing.T) {
+	if !cpu.X86.HasAVX2 {
+		t.Skip("requires AVX2")
+	}
+	var addrs [4]uintptr
+	for i := range addrs {
+		addrs[i] = uintptr(unsafe.Pointer(&table[3-i]))
+	}
+	var got [4]uint64
+	GatherNoBase(&addrs, &got)
+	if want := [4]uint64{40, 30, 20, 10}; got != want {
+		t.Errorf("got %v; want %v", got, want)
 	}
 }

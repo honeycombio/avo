@@ -1,5 +1,4 @@
 //go:build ignore
-// +build ignore
 
 package main
 
@@ -51,6 +50,20 @@ func generateAddSub(useBase bool) {
 	RET()
 }
 
+// generateGather uses no more than AVX2, so that more CPUs can run it.
+func generateGather() {
+	TEXT("GatherNoBase", 0, "func(addrs *[4]uintptr, dst *[4]uint64)")
+	Doc("GatherNoBase loads from each address")
+	addrs, mask, out := YMM(), YMM(), YMM()
+	VMOVDQU(Mem{Base: Load(Param("addrs"), GP64())}, addrs)
+	VPCMPEQD(mask, mask, mask)
+	VPXOR(out, out, out)
+	VPGATHERQQ(mask, Mem{Index: addrs, Scale: 1}, out)
+	VMOVDQU(out, Mem{Base: Load(Param("dst"), GP64())})
+	VZEROUPPER()
+	RET()
+}
+
 func main() {
 	offQ = GLOBL("offQ", RODATA|NOPTR)
 	for i := 0; i < 4; i++ {
@@ -59,6 +72,7 @@ func main() {
 
 	generateAddSub(true)
 	generateAddSub(false)
+	generateGather()
 
 	Generate()
 }

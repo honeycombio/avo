@@ -69,6 +69,7 @@ func Target() string {
 	}
 	archs, err := flags.targets()
 	if err == nil && len(archs) == 1 {
+		ctx.goarch = archs[0]
 		return archs[0]
 	}
 	if err == nil {
@@ -113,6 +114,8 @@ func AMD64(text string, reads, writes []operand.Op) { ctx.AMD64(text, reads, wri
 func ARM64(text string, reads, writes []operand.Op) { ctx.ARM64(text, reads, writes) }
 
 // Package sets the package the generated file will belong to. Required to be able to reference types in the package.
+// It sees the declarations for amd64, whichever architecture the generator runs on, or after a call of Target those
+// for the architecture it returned.
 func Package(path string) { ctx.Package(path) }
 
 // Constraints sets build constraints for the file.
