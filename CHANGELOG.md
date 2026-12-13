@@ -19,10 +19,17 @@ The first release of this fork. It adds arm64 output, and fixes three bugs that 
   * `-arm64-promote-stack-slots`, `-arm64-pair-vector-moves` and `-arm64-prefer-bmi2` enable optimizations that help on some CPUs only. Measure before you use them.
   * `printer.NewARM64Asm` provides the same as a library.
 * **Code for one architecture.** `Target` returns the architecture being generated, for use in ordinary Go conditions. `ARM64` and `AMD64` add an instruction written as Go assembly, whose operands take part in register allocation. If `-arch` lists both architectures, `Target` runs the generator again for each. (#3, #14)
+* Gathers and scatters without a base register, as in `VPGATHERQQ Y1, (Y0*1), Y2`. Thanks to Vaughn Iverson. (#17)
 * `PCALIGN`, with alignments from 8 to 2048. A label directly on a `PCALIGN` is an error, since Go's assembler mishandles jumps to it. Emit the `PCALIGN` before the label.
+
+### Changed
+
+* A virtual register is only in use once something may have been written to it. Before, the destination of a gather or a masked instruction took up a register from the start of the function, and functions with many of them failed with "failed to allocate registers". This can change which registers other code gets. Thanks to Dominik Honnef. (#16)
+* `Package` loads the declarations for amd64 when the generator runs on another architecture, or for the architecture that `Target` returned. Functions declared in an `_amd64.go` file could not be implemented from an arm64 machine. Thanks to AmanBoronbaev. (#17)
 
 ### Fixed
 
+* Parameters, results and fields of a named type, such as `type ID uint64`, could not be loaded or stored. Thanks to greatroar. (#17)
 * `MOVL` from a register to itself, and `MOVQ` from a vector register to itself, were removed, although they clear the rest of the register. The register allocator can create such a move from one between two virtual registers. They are now removed only if that makes no difference. (#7, #13)
 * Masked instructions whose sources are the same register, such as `VPSUBB X1, X1, K1, X2`, were treated as reading nothing. The mask, or the destination when merging, could be overwritten before them. (#7)
 * `AESDEC`, `AESDECLAST` and `PSIGNB`/`W`/`D` were not known to read their destination, nor `CMPXCHGB`/`W`/`L`/`Q` to use the accumulator. Those registers could be overwritten before them. (#7)
