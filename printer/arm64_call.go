@@ -103,7 +103,7 @@ func liveRegisters(s reg.MaskSet, a reg.Allocation) []string {
 func (p *arm64) callTarget(target string) string {
 	name, rest, ok := splitTarget(target)
 	if fn := p.defined[name]; ok && fn != nil {
-		return dot + arm64Name(fn.Name) + rest
+		return dot + p.names[fn.Name] + rest
 	}
 	return target
 }

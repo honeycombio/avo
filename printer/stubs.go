@@ -9,13 +9,21 @@ import (
 )
 
 type stubs struct {
-	cfg Config
+	cfg       Config
+	functions func(*ir.File) []*ir.Function
 	prnt.Generator
 }
 
 // NewStubs constructs a printer for writing stub function declarations.
 func NewStubs(cfg Config) Printer {
-	return &stubs{cfg: cfg}
+	return &stubs{cfg: cfg, functions: (*ir.File).Functions}
+}
+
+// NewARM64Stubs constructs a printer for writing declarations of the functions
+// that NewARM64Asm writes with the same configuration. It leaves out some and
+// renames others if their names end in _amd64 or _bmi2. EXPERIMENTAL.
+func NewARM64Stubs(cfg Config) Printer {
+	return &stubs{cfg: cfg, functions: (&arm64{cfg: cfg}).stubFunctions}
 }
 
 func (s *stubs) Print(f *ir.File) ([]byte, error) {
@@ -32,7 +40,7 @@ func (s *stubs) Print(f *ir.File) ([]byte, error) {
 
 	s.NL()
 	s.Printf("package %s\n", s.cfg.Pkg)
-	for _, fn := range f.Functions() {
+	for _, fn := range s.functions(f) {
 		s.NL()
 		s.Comment(fn.Doc...)
 		for _, pragma := range fn.Pragmas {

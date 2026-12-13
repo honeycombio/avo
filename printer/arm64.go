@@ -3,6 +3,7 @@ package printer
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -57,6 +58,9 @@ type arm64 struct {
 	// defined maps the name of each function in the file being printed to the
 	// function emitted for it: itself, or its twin if it is skipped.
 	defined map[string]*ir.Function
+
+	// names has the result of emittedNames for that file.
+	names map[string]string
 
 	// pending buffers lowered instructions (opcode, operands) so a block can be
 	// flushed with operands column-aligned, matching the goasm printer (and thus
@@ -562,6 +566,7 @@ func (p *arm64) Print(f *ir.File) ([]byte, error) {
 	p.header(f)
 	twins := collectTwins(f)
 	p.defined = p.emittedFunctions(f, twins)
+	p.names = p.emittedNames(f, twins)
 	for _, s := range f.Sections {
 		switch s := s.(type) {
 		case *ir.Function:
@@ -596,7 +601,8 @@ func logicalName(name string) string {
 // arm64Name is the symbol emitted for a lowered function. A name carrying an
 // arch/feature suffix is renamed to <base>_arm64; a name with no such suffix is
 // architecture-independent and reused verbatim (the arm64 file selects it via a
-// build tag, as with the hand-written differential tests).
+// build tag, as with the hand-written differential tests). See emittedNames for
+// twins.
 func arm64Name(name string) string {
 	if !strings.Contains(name, "_amd64") && !strings.Contains(name, "bmi2") {
 		return name
@@ -604,29 +610,26 @@ func arm64Name(name string) string {
 	return logicalName(name) + "_arm64"
 }
 
-// twinPair records, for a logical function name, which of the generic/BMI2
-// variants are present.
+// twinPair records the names of the generic and BMI2 variants of a logical
+// function name.
 type twinPair struct {
-	generic, bmi2 bool
+	generic, bmi2 []string
 }
 
-// collectTwins maps each logical function name to which variants exist, so
-// function() can tell a real generic/BMI2 pair (a choice to make, per
-// Config.ARM64PreferBMI2) apart from a function with only one variant (lower
-// it regardless -- there is no alternative).
+// isPair reports whether there is a choice to make, per Config.ARM64PreferBMI2.
+// A function with only one variant is lowered regardless.
+func (t twinPair) isPair() bool { return len(t.generic) > 0 && len(t.bmi2) > 0 }
+
+// collectTwins maps each logical function name to its variants.
 func collectTwins(f *ir.File) map[string]twinPair {
 	twins := make(map[string]twinPair)
-	for _, s := range f.Sections {
-		fn, ok := s.(*ir.Function)
-		if !ok {
-			continue
-		}
+	for _, fn := range f.Functions() {
 		name := logicalName(fn.Name)
 		t := twins[name]
 		if strings.Contains(fn.Name, "bmi2") {
-			t.bmi2 = true
+			t.bmi2 = append(t.bmi2, fn.Name)
 		} else {
-			t.generic = true
+			t.generic = append(t.generic, fn.Name)
 		}
 		twins[name] = t
 	}
@@ -636,8 +639,35 @@ func collectTwins(f *ir.File) map[string]twinPair {
 // skipped reports whether the function of the given name is not emitted, in
 // favor of its twin.
 func (p *arm64) skipped(name string, twins map[string]twinPair) bool {
-	t := twins[logicalName(name)]
-	return t.generic && t.bmi2 && strings.Contains(name, "bmi2") != p.cfg.ARM64PreferBMI2
+	return twins[logicalName(name)].isPair() && strings.Contains(name, "bmi2") != p.cfg.ARM64PreferBMI2
+}
+
+// emittedNames maps the name of each function in f to that of the function
+// emitted for it. Either of a pair of twins gets the name that the generic one
+// has on arm64, so that callers need not know which was chosen.
+func (p *arm64) emittedNames(f *ir.File, twins map[string]twinPair) map[string]string {
+	names := make(map[string]string)
+	emitted := make(map[string]string)
+	for _, fn := range f.Functions() {
+		t := twins[logicalName(fn.Name)]
+		name := arm64Name(fn.Name)
+		if t.isPair() {
+			if len(t.generic) > 1 || len(t.bmi2) > 1 {
+				panic(fmt.Sprintf("arm64: cannot tell which are variants of one function: %s",
+					strings.Join(slices.Concat(t.generic, t.bmi2), ", ")))
+			}
+			name = arm64Name(t.generic[0])
+		}
+		names[fn.Name] = name
+		if p.skipped(fn.Name, twins) {
+			continue
+		}
+		if other, ok := emitted[name]; ok {
+			panic(fmt.Sprintf("arm64: %s and %s would both be named %s", other, fn.Name, name))
+		}
+		emitted[name] = fn.Name
+	}
+	return names
 }
 
 // emittedFunctions maps the name of each function in f to the function emitted
@@ -657,6 +687,22 @@ func (p *arm64) emittedFunctions(f *ir.File, twins map[string]twinPair) map[stri
 		}
 	}
 	return defined
+}
+
+// stubFunctions returns the functions that are emitted for f, with the names
+// they have on arm64.
+func (p *arm64) stubFunctions(f *ir.File) []*ir.Function {
+	twins := collectTwins(f)
+	names := p.emittedNames(f, twins)
+	var fns []*ir.Function
+	for _, fn := range f.Functions() {
+		if !p.skipped(fn.Name, twins) {
+			renamed := *fn
+			renamed.Name = names[fn.Name]
+			fns = append(fns, &renamed)
+		}
+	}
+	return fns
 }
 
 func (p *arm64) header(f *ir.File) {
@@ -729,7 +775,7 @@ func (p *arm64) function(f *ir.Function, twins map[string]twinPair) {
 		p.Comment(fmt.Sprintf("skipped %s (%s twin preferred on arm64)", f.Name, label))
 		return
 	}
-	name := arm64Name(f.Name)
+	name := p.names[f.Name]
 	if err := checkCalls(f); err != nil {
 		p.AddError(err)
 		return

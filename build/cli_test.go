@@ -2,6 +2,7 @@ package build
 
 import (
 	"flag"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,7 +31,7 @@ func TestOutFlagWritesFile(t *testing.T) {
 	if p == nil {
 		t.Fatal("no goasm output pass built for -out")
 	}
-	if f.goasm.w == os.Stdout {
+	if f.goasm.w == stdout {
 		t.Fatal("-out was ignored: goasm still routed to stdout")
 	}
 	if _, err := os.Stat(path); err != nil {
@@ -58,14 +59,18 @@ func TestTargets(t *testing.T) {
 		{"", []string{"-out", "x.s"}, []string{"amd64"}},
 		{"", []string{"-arch", "amd64"}, []string{"amd64"}},
 		{"", []string{"-arch", "arm64"}, []string{"arm64"}},
-		{"", []string{"-arch", "amd64, arm64,"}, []string{"amd64", "arm64"}},
+		{"", []string{"-arch", "arm64", "-out", "-"}, []string{"arm64"}},
+		{"", []string{"-arch", "amd64, arm64,", "-out", "x.s"}, []string{"amd64", "arm64"}},
+		{"", []string{"-arch", "amd64,arm64"}, nil},
+		{"", []string{"-arch", "amd64,arm64", "-out", "-"}, nil},
 		{"", []string{"-arch", "arm64,arm64"}, []string{"arm64"}},
-		{"arm64", []string{"-arch", "amd64,arm64"}, []string{"arm64"}},
+		{"arm64", []string{"-arch", "amd64,arm64", "-out", "x.s"}, []string{"arm64"}},
 		{"arm64", []string{"-arch", "amd64"}, []string{"amd64"}},
 		{"", []string{"-arch", "riscv64"}, nil},
 		{"", []string{"-arch", "amd64,riscv64"}, nil},
 		{"", []string{"-arch", ","}, nil},
 		{"", []string{"-arm64", "x.s"}, nil},
+		{"", []string{"-arch", "arm64", "-arm64", "x.s"}, nil},
 		{"", []string{"-out", "x.s", "-arm64", "y.s"}, nil},
 	} {
 		t.Setenv(onlyArchEnv, c.only)
@@ -127,5 +132,79 @@ func TestTargetRunsForEach(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestOutputs runs a generator and checks what it prints and which files it
+// writes.
+//
+//nolint:gocognit // table-driven test; splitting the checks would only add indirection, not clarity.
+func TestOutputs(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), "generator")
+	if out, err := exec.Command(test.GoTool(), "build", "-o", exe, "./testdata/outputs/main.go").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	const both = "amd64,arm64"
+	for _, c := range []struct {
+		name   string
+		args   []string
+		stdout []string // that it contains, each once
+		files  map[string]string
+		error  string // expected on stderr, if not empty
+	}{
+		{name: "default", stdout: []string{"TEXT ·F(SB)", "ADDQ "}},
+		{name: "assembly and stubs", args: []string{"-stubs", "-"}, stdout: []string{"ADDQ ", "\nfunc F("}},
+		{name: "one", args: []string{"-arch", "arm64"}, stdout: []string{"TEXT ·F(SB)", "ADD "}},
+		{name: "one to dash", args: []string{"-arch", "arm64", "-out", "-", "-stubs", "-"}, stdout: []string{"ADD ", "\nfunc F("}},
+		{name: "both", args: []string{"-arch", both, "-out", "x.s"}, files: map[string]string{"x_amd64.s": "ADDQ ", "x_arm64.s": "ADD "}},
+		{name: "both, stubs to dash", args: []string{"-arch", both, "-out", "x.s", "-stubs", "-"}, stdout: []string{"package ", "\nfunc F("}, files: map[string]string{"x_amd64.s": "ADDQ ", "x_arm64.s": "ADD "}},
+		{name: "both to default", args: []string{"-arch", both}, error: "needs a file name for -out"},
+		{name: "both to dash", args: []string{"-arch", both, "-out", "-"}, error: "needs a file name for -out"},
+		{name: "unknown", args: []string{"-arch", "riscv64"}, error: `"riscv64" not supported`},
+		{name: "arch and arm64", args: []string{"-arch", "amd64", "-arm64", "x.s"}, error: "cannot be used together"},
+
+		{name: "renamed", args: []string{"-name", "F_amd64", "-arch", both, "-out", "x.s"}, files: map[string]string{"x_amd64.s": "TEXT ·F_amd64(SB)", "x_arm64.s": "TEXT ·F_arm64(SB)"}},
+		{name: "renamed with stubs", args: []string{"-name", "F_amd64", "-arch", both, "-out", "x.s", "-stubs", "s.go"}, error: "stubs for amd64 and arm64 differ"},
+		{name: "renamed with stubs by -arm64", args: []string{"-name", "F_bmi2", "-arm64", "x.s", "-stubs", "s.go"}, error: "stubs for amd64 and arm64 differ"},
+		{name: "renamed alone", args: []string{"-name", "F_amd64", "-arch", "arm64", "-out", "x.s", "-stubs", "s.go"}, files: map[string]string{"x_arm64.s": "TEXT ·F_arm64(SB)", "s.go": "func F_arm64("}},
+		{name: "not renamed alone", args: []string{"-name", "F_amd64", "-arch", "amd64", "-out", "x.s", "-stubs", "s.go"}, files: map[string]string{"x_amd64.s": "TEXT ·F_amd64(SB)", "s.go": "func F_amd64("}},
+	} {
+		for _, target := range []bool{false, true} {
+			if target && slices.Contains(c.args, "-arm64") {
+				continue // another error
+			}
+			t.Run(fmt.Sprintf("%s/target=%v", c.name, target), func(t *testing.T) {
+				var stdout, stderr strings.Builder
+				cmd := exec.Command(exe, append([]string{"-pkg", "x", fmt.Sprintf("-target=%v", target)}, c.args...)...)
+				cmd.Dir, cmd.Stdout, cmd.Stderr = t.TempDir(), &stdout, &stderr
+				err := cmd.Run()
+				if (err != nil) != (c.error != "") || !strings.Contains(stderr.String(), c.error) {
+					t.Fatalf("%v\n%s\nexpect error %q", err, stderr.String(), c.error)
+				}
+				for _, text := range c.stdout {
+					if n := strings.Count(stdout.String(), text); n != 1 {
+						t.Errorf("printed %q %d times:\n%s", text, n, stdout.String())
+					}
+				}
+				if len(c.stdout) == 0 && stdout.Len() > 0 {
+					t.Errorf("printed:\n%s", stdout.String())
+				}
+				if c.error != "" {
+					return
+				}
+				files, err := os.ReadDir(cmd.Dir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(files) != len(c.files) {
+					t.Errorf("wrote %v; expect %d files", files, len(c.files))
+				}
+				for name, text := range c.files {
+					if b, err := os.ReadFile(filepath.Join(cmd.Dir, name)); err != nil || !strings.Contains(string(b), text) {
+						t.Errorf("%s: error %v; expect %q in\n%s", name, err, text, b)
+					}
+				}
+			})
+		}
 	}
 }

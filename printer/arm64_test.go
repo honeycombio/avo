@@ -973,3 +973,70 @@ func TestARM64PromotionKeepsAcceptance(t *testing.T) {
 		})
 	}
 }
+
+// TestARM64TwinNames checks the names of functions on arm64, and that the
+// declarations have the same.
+//
+//nolint:gocognit // table-driven test; splitting the checks would only add indirection, not clarity.
+func TestARM64TwinNames(t *testing.T) {
+	cases := []struct {
+		Name       string
+		Functions  []string
+		PreferBMI2 bool
+		Expect     []string // nil for an error
+	}{
+		{"Suffixes", []string{"f_amd64", "f_bmi2"}, false, []string{"f_arm64"}},
+		{"SuffixesBMI2", []string{"f_amd64", "f_bmi2"}, true, []string{"f_arm64"}},
+		{"PlainGeneric", []string{"f", "f_bmi2"}, false, []string{"f"}},
+		{"PlainGenericBMI2", []string{"f", "f_bmi2"}, true, []string{"f"}},
+		{"OnlyBMI2", []string{"f_bmi2"}, false, []string{"f_arm64"}},
+		{"NoTwin", []string{"f", "f_amd64", "g"}, true, []string{"f", "f_arm64", "g"}},
+		{"TwoGenerics", []string{"f", "f_amd64", "f_bmi2"}, true, nil},
+		{"TwoBMI2", []string{"f_bmi2", "f_amd64_bmi2"}, false, nil},
+		{"NameTaken", []string{"f_amd64", "f_arm64"}, false, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.Name, func(t *testing.T) {
+			cfg := printer.NewGoRunConfig()
+			cfg.ARM64PreferBMI2 = c.PreferBMI2
+			ctx := build.NewContext()
+			for _, name := range c.Functions {
+				ctx.Function(name)
+				ctx.SignatureExpr("func()")
+				ctx.CALL(operand.LabelRef("·" + c.Functions[0] + "(SB)"))
+				ctx.RET()
+			}
+			defer func() {
+				if err := recover(); (err != nil) != (c.Expect == nil) {
+					t.Errorf("error %v", err)
+				}
+			}()
+			out, err := printCompiledARM64(t, ctx, cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f, err := ctx.Result()
+			if err != nil {
+				t.Fatal(err)
+			}
+			stubs, err := printer.NewARM64Stubs(cfg).Print(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := strings.Count(out, "TEXT"); n != len(c.Expect) {
+				t.Errorf("%d functions; expect %d", n, len(c.Expect))
+			}
+			for _, name := range c.Expect {
+				if !strings.Contains(out, "TEXT ·"+name+"(SB)") {
+					t.Errorf("no function %s in:\n%s", name, out)
+				}
+				if !strings.Contains(string(stubs), "func "+name+"()") {
+					t.Errorf("no declaration of %s in:\n%s", name, stubs)
+				}
+			}
+			if call := "CALL ·" + c.Expect[0] + "(SB)"; strings.Count(out, call) != len(c.Expect) {
+				t.Errorf("expect each function to have %s:\n%s", call, out)
+			}
+		})
+	}
+}
