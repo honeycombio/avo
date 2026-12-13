@@ -78,6 +78,14 @@ func main() {
 	moveAndRun("MoveThenNative", func(_, y GPVirtual) {
 		AMD64("MOVQ %0, %1", []Op{y.As32()}, []Op{y})
 	})
+
+	// Without other registers in use, x is allocated to AX.
+	TEXT("ExchangeWithItself", NOSPLIT, "func(x uint64) uint64")
+	Doc("ExchangeWithItself returns the lower half of x.")
+	x = Load(Param("x"), GP64())
+	XCHGL(x.(GPVirtual).As32(), x.(GPVirtual).As32())
+	Store(x, ReturnIndex(0))
+	RET()
 	Generate()
 }
 

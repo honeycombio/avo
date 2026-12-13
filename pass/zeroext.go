@@ -8,6 +8,22 @@ import (
 	"github.com/honeycombio/avo/reg"
 )
 
+// ReplaceSelfExchanges replaces XCHGL of a virtual register with itself by MOVL. Both
+// clear the upper half of the register, unless it is allocated to AX: the encoding
+// of XCHGL AX, AX is that of NOP. With AX itself, it remains, as that is likely what
+// the author wants.
+func ReplaceSelfExchanges(i *ir.Instruction) error {
+	if i.Opcode != "XCHGL" || i.Operands[0] != i.Operands[1] {
+		return nil
+	}
+	if r, ok := i.Operands[0].(reg.Virtual); ok {
+		i.Opcode = "MOVL"
+		i.Inputs = []operand.Op{r}
+		i.Outputs = []operand.Op{r}
+	}
+	return nil
+}
+
 // PruneZeroExtendingSelfMoves removes moves such as MOVL AX, AX if they make no
 // difference. They clear the upper 32 bits of the register, so that is if those
 // are zero already, or if nothing reads them afterwards.

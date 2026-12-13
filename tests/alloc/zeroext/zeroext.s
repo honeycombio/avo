@@ -379,3 +379,10 @@ TEXT ·MoveThenNative(SB), NOSPLIT, $0-24
 	MOVQ AX, AX
 	MOVQ AX, ret+16(FP)
 	RET
+
+// func ExchangeWithItself(x uint64) uint64
+TEXT ·ExchangeWithItself(SB), NOSPLIT, $0-16
+	MOVQ x+0(FP), AX
+	MOVL AX, AX
+	MOVQ AX, ret+8(FP)
+	RET

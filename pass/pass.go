@@ -18,6 +18,7 @@ var Compile = Concat(
 	FunctionPass(VerifyNoLabelOnPCALIGN),
 	FunctionPass(LabelTarget),
 	FunctionPass(CFG),
+	InstructionPass(ReplaceSelfExchanges),
 	InstructionPass(ZeroExtend32BitOutputs),
 	InstructionPass(ZeroExtendVectorOutputs),
 	InstructionPass(WidenInputs),
