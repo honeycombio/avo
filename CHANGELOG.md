@@ -4,7 +4,7 @@ Releases up to v0.6.0 are those of [`mmcloughlin/avo`](https://github.com/mmclou
 
 ## v0.7.0 (2026-12-13)
 
-The first release of this fork. It adds arm64 output, and fixes bugs that could make generated amd64 code silently wrong or crash.
+The first release of this soft fork. It adds arm64 output, and fixes bugs that could make generated amd64 code silently wrong or crash.
 
 ### Upgrading
 
