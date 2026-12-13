@@ -584,7 +584,7 @@ func (p *program) idiom() {
 		}
 	}
 	binary := []string{"ADDQ", "SUBQ", "ANDQ", "ORQ", "XORQ"}
-	switch p.rand.Intn(8) {
+	switch p.rand.Intn(9) {
 	case 0: // multiply and add
 		p.IMULQ(a, t)
 		if p.oneIn(2) {
@@ -645,6 +645,12 @@ func (p *program) idiom() {
 			ops = []operand.Op{p.imm(32), ops[0]}
 		}
 		emit(p.Context, pick(p.rand, binary), ops...)
+	case 8: // clearing the upper half, which may be zero already
+		if p.oneIn(2) {
+			p.MOVL(a.As32(), t.As32())
+		}
+		maybe()
+		p.MOVL(t.As32(), t.As32())
 	case 7: // adjacent vector moves
 		m := operand.Mem{Base: gp[p.base], Disp: 16 * (p.rand.Intn(10) - 5)}
 		if p.oneIn(2) {

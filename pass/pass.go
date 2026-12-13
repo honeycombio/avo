@@ -20,6 +20,7 @@ var Compile = Concat(
 	InstructionPass(ZeroExtend32BitOutputs),
 	FunctionPass(Liveness),
 	FunctionPass(AllocateRegisters),
+	FunctionPass(PruneZeroExtendingSelfMoves),
 	FunctionPass(BindRegisters),
 	FunctionPass(VerifyAllocation),
 	FunctionPass(EnsureBasePointerCalleeSaved),

@@ -123,6 +123,7 @@ func removeinstructions(fn *ir.Function, predicate func(*ir.Instruction) bool) e
 		}
 
 		fn.Nodes = deletenode(fn.Nodes, i)
+		i--
 	}
 
 	return nil
