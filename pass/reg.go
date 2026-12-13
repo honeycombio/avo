@@ -32,9 +32,19 @@ func ZeroExtend32BitOutputs(i *ir.Instruction) error {
 func definedness(fn *ir.Function) error {
 	is := fn.Instructions()
 
-	// Initialize.
+	// Initialize. Code that cannot be reached would look as if nothing had been
+	// written to the registers it reads, and other registers would replace them.
+	// That would do no harm, but look wrong, so take all to be written there.
+	reachable := reachableInstructions(is)
+	all := reg.NewEmptyMaskSet()
+	for _, i := range is {
+		all.Update(reg.NewMaskSetFromRegisters(i.Registers()))
+	}
 	for _, i := range is {
 		i.Defined = reg.NewEmptyMaskSet()
+		if !reachable[i] {
+			i.Defined = all.Clone()
+		}
 	}
 
 	// Iterative dataflow analysis.
@@ -42,8 +52,11 @@ func definedness(fn *ir.Function) error {
 		changes := false
 
 		for _, i := range is {
+			if !reachable[i] {
+				continue
+			}
 			for _, p := range i.Pred {
-				if p == nil {
+				if p == nil || !reachable[p] {
 					continue
 				}
 				changes = i.Defined.Update(p.Defined) || changes
@@ -65,6 +78,25 @@ func definedness(fn *ir.Function) error {
 		}
 	}
 	return nil
+}
+
+// reachableInstructions returns the instructions that control flow can reach from
+// the first one.
+func reachableInstructions(is []*ir.Instruction) map[*ir.Instruction]bool {
+	reachable := map[*ir.Instruction]bool{}
+	var visit []*ir.Instruction
+	if len(is) > 0 {
+		visit = append(visit, is[0])
+	}
+	for len(visit) > 0 {
+		i := visit[len(visit)-1]
+		visit = visit[:len(visit)-1]
+		if i != nil && !reachable[i] {
+			reachable[i] = true
+			visit = append(visit, i.Succ...)
+		}
+	}
+	return reachable
 }
 
 // Liveness computes register liveness.

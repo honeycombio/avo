@@ -227,6 +227,25 @@ func TestDefinedness(t *testing.T) {
 	AssertRegistersMatchSet(t, []reg.Register{a, b, d}, is[4].Defined)
 }
 
+func TestAllocateRegistersUnreachable(t *testing.T) {
+	// Registers in code that cannot be reached stay apart as elsewhere.
+	ctx := build.NewContext()
+	ctx.Function("unreachable")
+	a, b := ctx.GP64(), ctx.GP64()
+	ctx.MOVQ(operand.U64(1), a)
+	ctx.JMP(operand.LabelRef("end"))
+	ctx.MOVQ(operand.U64(2), b)
+	ctx.MOVQ(b, operand.Mem{Base: reg.RSP})
+	ctx.MOVQ(a, operand.Mem{Base: reg.RSP})
+	ctx.Label("end")
+	ctx.RET()
+
+	fn := BuildFunction(t, ctx, pass.LabelTarget, pass.CFG, pass.Liveness, pass.AllocateRegisters)
+	if x, y := fn.Allocation.LookupRegister(a), fn.Allocation.LookupRegister(b); x == y {
+		t.Errorf("both registers are %s", x.Asm())
+	}
+}
+
 func TestEnsureBasePointerCalleeSavedFrameless(t *testing.T) {
 	// Construct a function that writes to the base pointer.
 	ctx := build.NewContext()
