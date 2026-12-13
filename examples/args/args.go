@@ -16,6 +16,7 @@ type Struct struct {
 	Complex128 complex128
 }
 
+// NamedUint64 is a named type, whose components avo can load too.
 type NamedUint64 uint64
 
 // Sub is a sub-struct of Struct, to demonstrate nested datastructure accesses.
