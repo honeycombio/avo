@@ -27,6 +27,8 @@ func ZeroExtend32BitOutputs(i *ir.Instruction) error {
 	return nil
 }
 
+// definedness computes the registers that may have been written before each
+// instruction.
 func definedness(fn *ir.Function) error {
 	is := fn.Instructions()
 
@@ -168,6 +170,7 @@ func AllocateRegisters(fn *ir.Function) error {
 			out.DiscardRegister(d)
 			as[k].AddInterferenceSet(d, out)
 		}
+		separateUndefined(i, as)
 		if i.Native != nil {
 			separateOperands(i, as)
 		}
@@ -186,6 +189,23 @@ func AllocateRegisters(fn *ir.Function) error {
 	}
 
 	return nil
+}
+
+// separateUndefined records that a virtual register that i reads, but nothing has
+// written, interferes with the other registers it reads. Its value does not
+// matter, so it is not live before i, but some instructions still need it to be
+// another register. An example is a gather, which merges with its destination and
+// faults if that is also its index or mask.
+func separateUndefined(i *ir.Instruction, as map[reg.Kind]*Allocator) {
+	rs := i.InputRegisters()
+	for _, r := range rs {
+		if !r.ID().IsVirtual() || i.Defined.Has(r.ID()) {
+			continue
+		}
+		others := reg.NewMaskSetFromRegisters(rs).OfKind(r.Kind())
+		others.DiscardRegister(r)
+		as[r.Kind()].AddInterferenceSet(r, others)
+	}
 }
 
 // separateOperands keeps registers of a native instruction apart that liveness

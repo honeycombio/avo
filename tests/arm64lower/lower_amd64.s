@@ -10115,18 +10115,19 @@ TEXT ·FlagsAcrossTransparent(SB), NOSPLIT, $0-24
 	MOVQ   a+0(FP), AX
 	MOVQ   b+8(FP), CX
 	CMPQ   AX, CX
-	NOTQ   AX
-	BSWAPL AX
-	XCHGQ  AX, DX
+	MOVQ   AX, CX
+	NOTQ   CX
+	BSWAPL CX
+	XCHGQ  CX, AX
 	JEQ    fat_eq
-	MOVQ   $0x0000000000000000, DX
+	MOVQ   $0x0000000000000000, AX
 	JMP    fat_end
 
 fat_eq:
-	MOVQ $0x0000000000000001, DX
+	MOVQ $0x0000000000000001, AX
 
 fat_end:
-	MOVQ DX, ret+16(FP)
+	MOVQ AX, ret+16(FP)
 	RET
 
 // func XorlSign(x uint64, y uint64) uint64

@@ -8823,20 +8823,21 @@ TEXT ·FlagsAcrossTransparent(SB), NOSPLIT, $0-24
 	MOVD a+0(FP), R0
 	MOVD b+8(FP), R1
 	CMP  R1, R0
-	MVN  R0, R0
-	REVW R0, R0
-	MOVD R0, R16
-	MOVD R2, R0
-	MOVD R16, R2
+	MOVD R0, R1
+	MVN  R1, R1
+	REVW R1, R1
+	MOVD R1, R16
+	MOVD R0, R1
+	MOVD R16, R0
 	BEQ  fat_eq
-	MOVD $0x0000000000000000, R2
+	MOVD $0x0000000000000000, R0
 	JMP  fat_end
 
 fat_eq:
-	MOVD $0x0000000000000001, R2
+	MOVD $0x0000000000000001, R0
 
 fat_end:
-	MOVD R2, ret+16(FP)
+	MOVD R0, ret+16(FP)
 	RET
 
 // func XorlSign(x uint64, y uint64) uint64

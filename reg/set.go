@@ -87,6 +87,7 @@ func (s MaskSet) DifferenceUpdate(t MaskSet) bool {
 	return change
 }
 
+// Has reports whether any part of the register id is in the set.
 func (s MaskSet) Has(id ID) bool {
 	return s[id] != 0
 }
