@@ -1,0 +1,46 @@
+#!/bin/bash
+
+# Tests new random programs until time is up, in batches since memory use grows
+# with the number of programs. By default, the tests always use the same ones.
+#
+#   ./script/fuzz <package> <programs per batch> <first seed> <seconds> [test flag...]
+#
+# For example, for ten minutes:
+#
+#   ./script/fuzz allocfuzz 3000 1000000 600
+
+set -euo pipefail
+
+if [[ $# -lt 4 ]]; then
+    echo "usage: $0 <package> <programs per batch> <first seed> <seconds> [test flag...]" >&2
+    exit 2
+fi
+package=$1
+programs=$2
+first=$3
+seconds=$4
+shift 4
+
+workdir=$(mktemp -d)
+trap 'rm -rf "${workdir}"' EXIT
+
+go test -c -o "${workdir}/fuzz" "./tests/${package}"
+cd "tests/${package}"
+
+seed=${first}
+SECONDS=0
+while ((SECONDS < seconds)); do
+    flags=(-programs "${programs}" -seed "${seed}" "$@")
+    status=0
+    "${workdir}/fuzz" -test.run '^TestPrograms$' -test.v -test.timeout 10m "${flags[@]}" \
+        >"${workdir}/output" 2>&1 || status=$?
+    # A skipped test passes, but has tested nothing.
+    if ((status != 0)) || ! grep -q '^--- PASS: TestPrograms ' "${workdir}/output" ||
+        grep -q -e '--- SKIP' "${workdir}/output"; then
+        cat "${workdir}/output"
+        echo "Failed or skipped. To reproduce: go test -v -run '^TestPrograms\$' ./tests/${package} ${flags[*]}"
+        exit 1
+    fi
+    seed=$((seed + programs))
+done
+echo "${package}: $((seed - first)) programs passed in ${SECONDS}s, seeds ${first} to $((seed - 1))"

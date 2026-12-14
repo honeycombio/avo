@@ -80,7 +80,7 @@ func GenerateWorkflow(s *thirdparty.Suite) ([]byte, error) {
 	g.Linef("on:")
 	g.Linef("  push:")
 	g.Linef("    branches:")
-	g.Linef("      - master")
+	g.Linef("      - main")
 	g.Linef("  pull_request:")
 
 	// One job per test case.

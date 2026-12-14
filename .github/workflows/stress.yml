@@ -4,6 +4,7 @@ permissions:
 on:
   schedule:
     - cron: "33 3 * * 6"
+  workflow_dispatch:
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -37,3 +38,40 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: unittests.coverprofile
           flags: stress
+  # Test random programs that are new in every run. The ci workflow always tests
+  # the same ones, so that it does not fail because of unrelated changes.
+  fuzz:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: allocfuzz
+            programs: 3000
+          - package: arm64fuzz
+            programs: 1000
+          - package: callfuzz
+            programs: 2000
+          - package: maskfuzz
+            programs: 20000
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.26.x
+          check-latest: true
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install qemu (arm64 user emulation)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user
+      - name: Fuzz
+        # No run reaches the seeds of the next one. Running a job again repeats them.
+        run: ./script/fuzz "${PACKAGE}" "${PROGRAMS}" "$((GITHUB_RUN_NUMBER * 10000000))" 900
+        env:
+          PACKAGE: ${{ matrix.package }}
+          PROGRAMS: ${{ matrix.programs }}
