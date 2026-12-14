@@ -21,3 +21,7 @@ func AddOrTail(x uint64, how int) uint64
 
 // TailInternal sets *p to 5x. It jumps to an internal function that does so.
 func TailInternal(p *uint64, x uint64)
+
+// AddNext adds to each of x the next, and to the last the first. If clear is set, it sets the first to zero before. It calls goCollect in between.
+// It needs all registers but BP and SP, including those that it sets on one path only.
+func AddNext(x *[13]uint64, clear bool)

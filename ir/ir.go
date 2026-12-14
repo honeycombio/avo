@@ -229,6 +229,10 @@ type Function struct {
 	// has to know about. It requires funcdata.h.
 	NoLocalPointers bool
 
+	// NoRegisterArguments declares that the functions that this one calls or jumps
+	// to take no arguments in registers.
+	NoRegisterArguments bool
+
 	Nodes []Node
 
 	// LabelTarget maps from label name to the following instruction.

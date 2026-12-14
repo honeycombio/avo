@@ -184,6 +184,12 @@ func (c *Context) NoLocalPointers() {
 	c.activefunc().NoLocalPointers = true
 }
 
+// NoRegisterArguments declares that the functions that the currently active one
+// calls or jumps to take no arguments in registers.
+func (c *Context) NoRegisterArguments() {
+	c.activefunc().NoRegisterArguments = true
+}
+
 // Instruction adds an instruction to the active function.
 func (c *Context) Instruction(i *ir.Instruction) {
 	c.activefunc().AddInstruction(i)
