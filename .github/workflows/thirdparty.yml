@@ -24,8 +24,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The packages workflow tests all projects, each in its own job. This one
+      # checks the suite's metadata, and the test runner with two projects: one
+      # with both architectures, and one that builds its own Go toolchain.
       - name: Run Third-Party Tests
         working-directory: tests/thirdparty
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go test -timeout 30m -args -net -suite suite.json
+        run: go test -timeout 15m -args -net -suite suite.json -packages dgryski-go-metro,golang-go-src-crypto-internal-fips140-aes

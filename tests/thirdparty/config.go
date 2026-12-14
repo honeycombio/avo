@@ -425,6 +425,24 @@ func (p Projects) Tests() []*Test {
 	return ts
 }
 
+// Select returns the test cases with the given IDs, in order. It is an error if
+// there is none with an ID, so that a misspelled or outdated one is not ignored.
+func (p Projects) Select(ids []string) ([]*Test, error) {
+	tests := map[string]*Test{}
+	for _, t := range p.Tests() {
+		tests[t.ID()] = t
+	}
+	var ts []*Test
+	for _, id := range ids {
+		t, ok := tests[id]
+		if !ok {
+			return nil, fmt.Errorf("no test %q", id)
+		}
+		ts = append(ts, t)
+	}
+	return ts, nil
+}
+
 // Ranked returns a copy of the projects list ranked in desending order of
 // popularity.
 func (p Projects) Ranked() Projects {

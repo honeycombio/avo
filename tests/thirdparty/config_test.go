@@ -255,6 +255,46 @@ func TestPackageGOARCH(t *testing.T) {
 	}
 }
 
+func TestProjectsSelect(t *testing.T) {
+	ps := Projects{
+		{
+			Repository: GithubRepository{Owner: "octocat", Name: "hello"},
+			Packages:   []*Package{{}, {Label: "arm64"}, {SubPackage: "a/b"}},
+		},
+	}
+	cases := []struct {
+		Name  string
+		IDs   []string
+		Error string
+	}{
+		{Name: "one", IDs: []string{"octocat-hello"}},
+		{Name: "several", IDs: []string{"octocat-hello-a-b", "octocat-hello-arm64"}},
+		{Name: "unknown", IDs: []string{"octocat-hello", "octocat-bye"}, Error: `no test "octocat-bye"`},
+		{Name: "empty", IDs: []string{""}, Error: `no test ""`},
+	}
+	for _, c := range cases {
+		t.Run(c.Name, func(t *testing.T) {
+			ts, err := ps.Select(c.IDs)
+			if c.Error != "" {
+				if err == nil || err.Error() != c.Error {
+					t.Fatalf("got error %v; expect %s", err, c.Error)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, tst := range ts {
+				got = append(got, tst.ID())
+			}
+			if !reflect.DeepEqual(got, c.IDs) {
+				t.Fatalf("got %q; expect %q", got, c.IDs)
+			}
+		})
+	}
+}
+
 // TestUpstreamGuard checks that the module replacement step fails if the
 // generator still depends on upstream avo.
 func TestUpstreamGuard(t *testing.T) {
