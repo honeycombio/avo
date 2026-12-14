@@ -1160,6 +1160,60 @@
                     ]
                 }
             ]
+        },
+        {
+            "repository": {
+                "owner": "dgryski",
+                "name": "go-metro"
+            },
+            "metadata": {
+                "description": "Go translation of MetroHash",
+                "stars": 120
+            },
+            "default_branch": "master",
+            "version": "5059e0b1da032295aa5b417ce83a3c11473ce40e",
+            "packages": [
+                {
+                    "module": "_avo/go.mod",
+                    "setup": [
+                        {
+                            "name": "Allow Older Go",
+                            "dir": "_avo",
+                            "commands": [
+                                "go mod edit -go=1.25.0"
+                            ]
+                        }
+                    ],
+                    "generate": [
+                        {
+                            "commands": [
+                                "go generate -v -x"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "label": "arm64",
+                    "runs_on": "ubuntu-24.04-arm",
+                    "module": "_avo/go.mod",
+                    "setup": [
+                        {
+                            "name": "Allow Older Go",
+                            "dir": "_avo",
+                            "commands": [
+                                "go mod edit -go=1.25.0"
+                            ]
+                        }
+                    ],
+                    "generate": [
+                        {
+                            "commands": [
+                                "go generate -v -x"
+                            ]
+                        }
+                    ]
+                }
+            ]
         }
     ],
     "metadata_last_update": "2026-09-01T05:30:47.927043852Z"

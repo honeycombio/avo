@@ -1648,3 +1648,85 @@ jobs:
       - name: Test
         working-directory: lz4
         run: go test -short ./...
+  dgryski-go-metro:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.26.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+      - name: Checkout dgryski/go-metro
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dgryski/go-metro
+          ref: 5059e0b1da032295aa5b417ce83a3c11473ce40e
+          path: go-metro
+          persist-credentials: false
+      - name: Allow Older Go
+        working-directory: go-metro/_avo
+        run: go mod edit -go=1.25.0
+      - name: Avo Module Replacement
+        working-directory: go-metro/_avo
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: go-metro
+        run: go generate -v -x
+      - name: Diff
+        working-directory: go-metro
+        run: git diff
+      - name: Test
+        working-directory: go-metro
+        run: go test ./...
+  dgryski-go-metro-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.26.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+      - name: Checkout dgryski/go-metro
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dgryski/go-metro
+          ref: 5059e0b1da032295aa5b417ce83a3c11473ce40e
+          path: go-metro
+          persist-credentials: false
+      - name: Allow Older Go
+        working-directory: go-metro/_avo
+        run: go mod edit -go=1.25.0
+      - name: Avo Module Replacement
+        working-directory: go-metro/_avo
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: go-metro
+        run: go generate -v -x
+      - name: Diff
+        working-directory: go-metro
+        run: git diff
+      - name: Test
+        working-directory: go-metro
+        run: go test ./...

@@ -60,6 +60,10 @@ filippo.io/edwards25519 — A safer, faster, and more powerful low-level edwards
 
 Bloom-filter based search index
 
+<img src="https://images.weserv.nl?fit=cover&h=28&mask=circle&maxage=7d&url=https%3A%2F%2Fgithub.com%2Fdgryski.png&w=28" width="28" height="28" hspace="4" valign="middle" /> [dgryski / **go-metro**](https://github.com/dgryski/go-metro)
+
+Go translation of MetroHash
+
 <img src="https://images.weserv.nl?fit=cover&h=28&mask=circle&maxage=7d&url=https%3A%2F%2Fgithub.com%2Fphoreproject.png&w=28" width="28" height="28" hspace="4" valign="middle" /> [phoreproject / **bls**](https://github.com/phoreproject/bls)
 
 Go implementation of the BLS12-381 pairing
