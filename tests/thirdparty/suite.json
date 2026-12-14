@@ -10,7 +10,7 @@
                 "stars": 592
             },
             "default_branch": "master",
-            "version": "v1.0.0-rc1",
+            "version": "3cb739cd10fe45c727b4f13974fb07808762baa1",
             "packages": [
                 {
                     "module": "avo/go.mod",
@@ -18,8 +18,7 @@
                         {
                             "dir": "avo",
                             "commands": [
-                                "go run . -avx -out ../accum_vector_avx_amd64.s",
-                                "go run . -sse -out ../accum_vector_sse_amd64.s"
+                                "go generate -v -x"
                             ]
                         }
                     ]
@@ -36,33 +35,28 @@
                 "stars": 35
             },
             "default_branch": "master",
-            "version": "62edffca92457b3a66125c686137cc5f0fe81672",
+            "version": "c8187bd72a968771838ef1c4626a02feb6c316e3",
             "packages": [
                 {
-                    "module": "_avo/go.mod",
-                    "setup": [
-                        {
-                            "name": "Setup Root Module",
-                            "commands": [
-                                "go mod init github.com/dgryski/go-sip13"
-                            ]
-                        },
-                        {
-                            "name": "Setup Generator Module",
-                            "dir": "_avo",
-                            "commands": [
-                                "sed -i.bak '/+build ignore/d' asm.go",
-                                "go mod init github.com/dgryski/go-sip13/_avo"
-                            ]
-                        }
-                    ],
+                    "module": "tools.mod",
                     "generate": [
                         {
-                            "dir": "_avo",
                             "commands": [
-                                "go mod edit -modfile=go.mod -require=github.com/dgryski/go-sip13@v0.0.0-00010101000000-000000000000",
-                                "go mod edit -modfile=go.mod -replace=github.com/dgryski/go-sip13=../",
-                                "go run . -out ../sip13_amd64.s"
+                                "go get -modfile=tools.mod github.com/honeycombio/avo/build@v0.0.0-00010101000000-000000000000",
+                                "go generate -v -x"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "label": "arm64",
+                    "runs_on": "ubuntu-24.04-arm",
+                    "module": "tools.mod",
+                    "generate": [
+                        {
+                            "commands": [
+                                "go get -modfile=tools.mod github.com/honeycombio/avo/build@v0.0.0-00010101000000-000000000000",
+                                "go generate -v -x"
                             ]
                         }
                     ]
@@ -123,7 +117,7 @@
                 "stars": 219
             },
             "default_branch": "master",
-            "version": "30ad8af83f6868c2a30c615f3edf1a9366bf3f89",
+            "version": "8b17ebc1727ef8efd0a51491debf12b48bdb8b05",
             "packages": [
                 {
                     "module": "_gen/go.mod",
@@ -131,7 +125,7 @@
                         {
                             "dir": "_gen",
                             "commands": [
-                                "go run gen.go -out ../md5block_amd64.s -stubs ../md5block_amd64.go -pkg md5simd"
+                                "go generate -v -x"
                             ]
                         }
                     ]
@@ -148,16 +142,14 @@
                 "stars": 501
             },
             "default_branch": "master",
-            "version": "25dba572f0e78ec108f0dd79c9c15288f542d7d9",
+            "version": "28a397d2ee4cd1f1338a497de847ea634a28422a",
             "packages": [
                 {
-                    "module": "avo/go.mod",
+                    "module": "_asm/go.mod",
                     "generate": [
                         {
-                            "dir": "avo",
                             "commands": [
-                                "go run ./avx2 -out ../avx2/impl.s",
-                                "go run ./sse41 -out ../sse41/impl.s"
+                                "make --always-make asm"
                             ]
                         }
                     ]
@@ -174,7 +166,7 @@
                 "stars": 2099
             },
             "default_branch": "master",
-            "version": "922778284547557265cff0f903ab5f4c27e40ae9",
+            "version": "699c27f81f17aa6ec5ade6308b011245bb8dc4c7",
             "packages": [
                 {
                     "module": "_gen/go.mod",
@@ -182,7 +174,14 @@
                         {
                             "dir": "_gen",
                             "commands": [
-                                "go run gen.go -out ../galois_gen_amd64.s -stubs ../galois_gen_amd64.go -pkg reedsolomon"
+                                "go generate -v -x"
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test -short ./..."
                             ]
                         }
                     ]
@@ -199,24 +198,14 @@
                 "stars": 36
             },
             "default_branch": "master",
-            "version": "32a3f7f6ba4797e2d87dab2969cc9dd63d39cce9",
+            "version": "b42a159af16d2a231d7d6d2bedbe3a22d6a20fe8",
             "packages": [
                 {
-                    "module": "avo/go.mod",
-                    "setup": [
-                        {
-                            "name": "Setup Generator Module",
-                            "dir": "avo",
-                            "commands": [
-                                "go mod init github.com/orisano/wyhash/avo"
-                            ]
-                        }
-                    ],
+                    "module": "go.mod",
                     "generate": [
                         {
-                            "dir": "avo",
                             "commands": [
-                                "go run gen.go -out ../blocks_amd64.s -stubs ../blocks_amd64.go -pkg wyhash"
+                                "go generate -v -x"
                             ]
                         }
                     ]
@@ -416,40 +405,14 @@
                 "stars": 12
             },
             "default_branch": "master",
-            "version": "7d18f4c6ea7c24b29d1c7a670f8ae40b0812f2e3",
+            "version": "0d39e8c5a8a9371553a3af18e43aa71acbc9e02a",
             "packages": [
                 {
-                    "module": "avo/go.mod",
-                    "setup": [
-                        {
-                            "name": "Setup Root Module",
-                            "commands": [
-                                "go mod init github.com/dgryski/go-marvin32"
-                            ]
-                        },
-                        {
-                            "name": "Create Generator Module",
-                            "commands": [
-                                "mkdir avo",
-                                "git mv asm.go avo"
-                            ]
-                        },
-                        {
-                            "name": "Setup Generator Module",
-                            "dir": "avo",
-                            "commands": [
-                                "sed -i.bak '/+build ignore/d' asm.go",
-                                "go mod init github.com/dgryski/go-marvin32/avo"
-                            ]
-                        }
-                    ],
+                    "module": "asm/go.mod",
                     "generate": [
                         {
-                            "dir": "avo",
                             "commands": [
-                                "go mod edit -modfile=go.mod -require=github.com/dgryski/go-marvin32@v0.0.0-00010101000000-000000000000",
-                                "go mod edit -modfile=go.mod -replace=github.com/dgryski/go-marvin32=../",
-                                "go run asm.go -out ../marvin_amd64.s"
+                                "go generate -v -x"
                             ]
                         }
                     ]
@@ -466,7 +429,7 @@
                 "stars": 9
             },
             "default_branch": "master",
-            "version": "5b36d4c08d8840c352a153bf37281434ad550ec0",
+            "version": "1340de1389ead04dd862ced32b8ef64495e3e786",
             "packages": [
                 {
                     "module": "avo/go.mod",
@@ -489,7 +452,7 @@
                             "name": "Setup Generator Module",
                             "dir": "avo",
                             "commands": [
-                                "sed -i.bak '/+build ignore/d' asm.go",
+                                "sed -i.bak '/build ignore/d' asm.go",
                                 "go mod init github.com/dgryski/go-speck/avo"
                             ]
                         }
@@ -517,7 +480,7 @@
                 "stars": 9
             },
             "default_branch": "master",
-            "version": "ba454392bc5ab6daae103e15147185f8f4a27dcc",
+            "version": "e2fa034c5cfe2d0d98d632832b55da0929cbd7e2",
             "packages": [
                 {
                     "module": "avo/go.mod",
@@ -551,7 +514,46 @@
                             "commands": [
                                 "go mod edit -modfile=go.mod -require=github.com/dgryski/go-chaskey@v0.0.0-00010101000000-000000000000",
                                 "go mod edit -modfile=go.mod -replace=github.com/dgryski/go-chaskey=../",
-                                "go run asm.go -out ../core_amd64.s"
+                                "go run asm.go -arch amd64,arm64 -out ../core.s"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "label": "arm64",
+                    "runs_on": "ubuntu-24.04-arm",
+                    "module": "avo/go.mod",
+                    "setup": [
+                        {
+                            "name": "Setup Root Module",
+                            "commands": [
+                                "go mod init github.com/dgryski/go-chaskey",
+                                "go get github.com/dchest/siphash@v1.2.2"
+                            ]
+                        },
+                        {
+                            "name": "Create Generator Module",
+                            "commands": [
+                                "mkdir avo",
+                                "git mv asm.go avo"
+                            ]
+                        },
+                        {
+                            "name": "Setup Generator Module",
+                            "dir": "avo",
+                            "commands": [
+                                "sed -i.bak '/+build ignore/d' asm.go",
+                                "go mod init github.com/dgryski/go-chaskey/avo"
+                            ]
+                        }
+                    ],
+                    "generate": [
+                        {
+                            "dir": "avo",
+                            "commands": [
+                                "go mod edit -modfile=go.mod -require=github.com/dgryski/go-chaskey@v0.0.0-00010101000000-000000000000",
+                                "go mod edit -modfile=go.mod -replace=github.com/dgryski/go-chaskey=../",
+                                "go run asm.go -arch amd64,arm64 -out ../core.s"
                             ]
                         }
                     ]
@@ -611,7 +613,7 @@
                 "stars": 931
             },
             "default_branch": "main",
-            "version": "2bf3fdd47b1cdbe8fe020f032caf14891e10a85f",
+            "version": "1cfacc81a878d4a07b13f51f2368cd86893d23fa",
             "packages": [
                 {
                     "module": "build/go.mod",
@@ -635,7 +637,7 @@
                 "stars": 12
             },
             "default_branch": "main",
-            "version": "0c42b05eddc34c58bf8e0cd4250c5cd2c256ea57",
+            "version": "7b11afcfc2179b9aeff73894fbada146be3a72f5",
             "packages": [
                 {
                     "pkg": "ascon",
@@ -645,6 +647,7 @@
                             "dir": "asm",
                             "commands": [
                                 "go mod edit -require=github.com/ericlagergren/lwcrypto@v0.0.0-00010101000000-000000000000",
+                                "go get github.com/ericlagergren/lwcrypto/ascon",
                                 "go generate -v -x"
                             ]
                         }
@@ -658,6 +661,7 @@
                             "dir": "asm",
                             "commands": [
                                 "go mod edit -require=github.com/ericlagergren/lwcrypto@v0.0.0-00010101000000-000000000000",
+                                "go get github.com/ericlagergren/lwcrypto/grain",
                                 "go generate -v -x"
                             ]
                         }
@@ -675,7 +679,7 @@
                 "stars": 81
             },
             "default_branch": "master",
-            "version": "d5a936accd94ef9da4c0fe9db0a6342dcdcfeadf",
+            "version": "91a58be5f96f3c31223bdb4544a9e2ea15b4a704",
             "packages": [
                 {
                     "module": "internal/asm/amd64/go.mod",
@@ -726,14 +730,87 @@
                 "stars": 3368
             },
             "default_branch": "master",
-            "version": "v0.24.0",
+            "version": "6ecee1051c3c52658128f86fbb2038772783b9a5",
             "packages": [
                 {
-                    "pkg": "curve25519",
-                    "module": "internal/field/_asm/go.mod",
+                    "pkg": "argon2",
+                    "module": "_asm/go.mod",
                     "generate": [
                         {
-                            "dir": "internal/field/_asm",
+                            "dir": "_asm",
+                            "commands": [
+                                "go generate -v -x"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "pkg": "blake2b",
+                    "module": "_asm/standard/go.mod",
+                    "generate": [
+                        {
+                            "dir": "_asm/standard",
+                            "commands": [
+                                "go generate -v -x"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "pkg": "blake2b",
+                    "label": "avx2",
+                    "module": "_asm/AVX2/go.mod",
+                    "generate": [
+                        {
+                            "dir": "_asm/AVX2",
+                            "commands": [
+                                "go generate -v -x"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "pkg": "blake2s",
+                    "module": "_asm/go.mod",
+                    "generate": [
+                        {
+                            "dir": "_asm",
+                            "commands": [
+                                "go generate -v -x"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "pkg": "chacha20poly1305",
+                    "module": "_asm/go.mod",
+                    "generate": [
+                        {
+                            "dir": "_asm",
+                            "commands": [
+                                "go generate -v -x"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "pkg": "internal/poly1305",
+                    "module": "_asm/go.mod",
+                    "generate": [
+                        {
+                            "dir": "_asm",
+                            "commands": [
+                                "go generate -v -x"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "pkg": "salsa20/salsa",
+                    "module": "_asm/go.mod",
+                    "generate": [
+                        {
+                            "dir": "_asm",
                             "commands": [
                                 "go generate -v -x"
                             ]
@@ -753,14 +830,24 @@
                 "stars": 190
             },
             "default_branch": "main",
-            "version": "v1.0.0-rc.1",
+            "version": "b182a6575cfd9f4fbb1d1d4e487a6b00a3ec06f7",
             "packages": [
                 {
                     "module": "field/_asm/go.mod",
+                    "setup": [
+                        {
+                            "name": "Rename Generator Module (ambiguous with the standard library)",
+                            "dir": "field/_asm",
+                            "commands": [
+                                "go mod edit -module=filippo.io/edwards25519/field/_asm"
+                            ]
+                        }
+                    ],
                     "generate": [
                         {
                             "dir": "field/_asm",
                             "commands": [
+                                "go mod edit -require=filippo.io/edwards25519@v0.0.0",
                                 "go generate -v -x"
                             ]
                         }
@@ -778,7 +865,7 @@
                 "stars": 429
             },
             "default_branch": "master",
-            "version": "v1.1.7",
+            "version": "fecf4b21fe11ddafe9b6329c659f251ba1d8093c",
             "packages": [
                 {
                     "module": "avo/go.mod",
@@ -796,7 +883,7 @@
                         {
                             "dir": "avo",
                             "commands": [
-                                "go run gen.go -out ../blake3_amd64.s"
+                                "go run gen.go -out ../guts/compress_amd64.s"
                             ]
                         }
                     ]
@@ -813,7 +900,7 @@
                 "stars": 18
             },
             "default_branch": "main",
-            "version": "v0.1.2",
+            "version": "43175a06ede416b4a5603d9d110a17841d2dcc16",
             "packages": [
                 {
                     "module": "asm/go.mod",
@@ -838,7 +925,7 @@
                 "stars": 139469
             },
             "default_branch": "master",
-            "version": "go1.26.5",
+            "version": "go1.27.5",
             "packages": [
                 {
                     "pkg": "src/crypto/internal/fips140/bigmod",
@@ -977,16 +1064,23 @@
                 "stars": 1775
             },
             "default_branch": "main",
-            "version": "v1.1.0",
+            "version": "31be93db4772d9482a06c44eb2ed134fdacd2a2b",
             "packages": [
                 {
-                    "pkg": "sign/dilithium",
-                    "module": "internal/common/asm/go.mod",
+                    "pkg": "sign/internal/dilithium",
+                    "module": "asm/go.mod",
                     "generate": [
                         {
-                            "dir": "internal/common/asm",
+                            "dir": "asm",
                             "commands": [
                                 "go generate -v -x"
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test ./... ../../dilithium/... ../../mldsa/..."
                             ]
                         }
                     ]

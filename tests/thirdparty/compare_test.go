@@ -170,7 +170,7 @@ func TestCompareScript(t *testing.T) {
 			Base:    "\tMOVQ AX, BX\n\tNOP\n\tRET\n",
 			Test:    "\tMOVQ AX, CX\n\tRET\n",
 			Changes: "+1 -2",
-			Summary: []string{"### title: +1 -2\n", "\n-\tMOVQ AX, BX\n", "\n+\tMOVQ AX, CX\n", "</details>\n"},
+			Summary: []string{"### title: +1 -2\n", "\n--- a/a.s\n+++ b/a.s\n", "\n-\tMOVQ AX, BX\n", "\n+\tMOVQ AX, CX\n", "</details>\n"},
 		},
 		{
 			Name:    "stubs",
