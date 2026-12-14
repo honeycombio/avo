@@ -11,53 +11,60 @@ import (
 	"unsafe"
 )
 
-// state is the contents of the registers: AX, CX, DX, BX, SI, DI, R8 to R15,
-// and Y0 to Y15. The offsets are known to the generated assembly.
-type state struct {
-	gp [14]uint64
-	_  [2]uint64
-	y  [16][4]uint64
+// state is the contents of the registers: AX, CX, DX, BX, SI, DI, R8 to R15, two
+// words that are not used, K0 to K7, and Z0 to Z15. The generated assembly uses the
+// same order. Without AVX-512, only the lower half of vector registers is used.
+type state [152]uint64
+
+// Indexes into the state.
+const (
+	r13    = 11
+	opmask = 16
+	vec    = 24
+)
+
+// bits is some bits of a word of the state.
+type bits struct {
+	word int
+	mask uint64
 }
 
-// form is an instruction form. The bits it is said to read and write are set in
-// in and out.
+// form is an instruction form, with the bits it is said to read and write.
 type form struct {
 	name    string
 	run     func(in, out *state)
 	mem     bool // has a memory operand, at (R13)
-	in, out state
+	in, out []bits
 }
 
-const r13 = 11
-
-func randomize(s *state) {
-	for i := range s.gp {
-		s.gp[i] = rand.Uint64()
+// used reports whether a word of the state is.
+func used(i int) bool {
+	switch {
+	case i < opmask:
+		return i < 14
+	case i < vec:
+		return avx512
 	}
-	for i := range s.y {
-		for j := range s.y[i] {
-			s.y[i][j] = rand.Uint64()
+	return avx512 || i%8 < 4
+}
+
+func (s *state) randomize() {
+	for i := range s {
+		if used(i) {
+			s[i] = rand.Uint64()
 		}
 	}
 }
 
-// each calls f with every word of the states, and its name.
-func each(f func(name string, w ...uint64), ss ...*state) {
-	w := make([]uint64, len(ss))
-	for i := range ss[0].gp {
-		for k, s := range ss {
-			w[k] = s.gp[i]
-		}
-		f([]string{"AX", "CX", "DX", "BX", "SI", "DI", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15"}[i], w...)
+// name returns the name of a word of the state.
+func name(i int) string {
+	switch {
+	case i < opmask:
+		return []string{"AX", "CX", "DX", "BX", "SI", "DI", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15"}[i]
+	case i < vec:
+		return fmt.Sprintf("K%d", i-opmask)
 	}
-	for i := range ss[0].y {
-		for j := range ss[0].y[i] {
-			for k, s := range ss {
-				w[k] = s.y[i][j]
-			}
-			f(fmt.Sprintf("Y%d[%d]", i, j), w...)
-		}
-	}
+	return fmt.Sprintf("Z%d[%d]", (i-vec)/8, i%8)
 }
 
 // check runs f twice, from states that differ in all that it is not said to
@@ -66,18 +73,17 @@ func check(f *form, mem *[16]uint64) map[string]bool {
 	errs := map[string]bool{}
 	for trial := range 50 {
 		var a, b, aout, bout state
-		randomize(&a)
-		randomize(&b)
+		a.randomize()
+		b.randomize()
 		if f.mem {
-			a.gp[r13] = uint64(uintptr(unsafe.Pointer(mem)))
+			a[r13] = uint64(uintptr(unsafe.Pointer(mem)))
 		}
-		for i, m := range f.in.gp {
-			b.gp[i] = a.gp[i]&m | b.gp[i]&^m
+		for _, in := range f.in {
+			b[in.word] = a[in.word]&in.mask | b[in.word]&^in.mask
 		}
-		for i := range f.in.y {
-			for j, m := range f.in.y[i] {
-				b.y[i][j] = a.y[i][j]&m | b.y[i][j]&^m
-			}
+		var out state
+		for _, o := range f.out {
+			out[o.word] = o.mask
 		}
 
 		var before [16]uint64
@@ -85,7 +91,7 @@ func check(f *form, mem *[16]uint64) map[string]bool {
 			before[i] = rand.Uint64()
 		}
 		if trial%2 == 0 {
-			before[0] = a.gp[0] // so that CMPXCHG exchanges
+			before[0] = a[0] // so that CMPXCHG exchanges
 		}
 		*mem = before
 		f.run(&a, &aout)
@@ -95,15 +101,14 @@ func check(f *form, mem *[16]uint64) map[string]bool {
 		if *mem != after {
 			errs["memory depends on a register that is not an input"] = true
 		}
-		each(func(name string, w ...uint64) {
-			start, x, y, out := w[0], w[1], w[2], w[3]
-			if (x^y)&out != 0 {
-				errs[name+" depends on a register that is not an input"] = true
+		for i := range out {
+			if (aout[i]^bout[i])&out[i] != 0 {
+				errs[name(i)+" depends on a register that is not an input"] = true
 			}
-			if (x^start)&^out != 0 {
-				errs[name+" is not an output but changes"] = true
+			if used(i) && (aout[i]^a[i])&^out[i] != 0 {
+				errs[name(i)+" is not an output but changes"] = true
 			}
-		}, &a, &aout, &bout, &f.out)
+		}
 	}
 	return errs
 }

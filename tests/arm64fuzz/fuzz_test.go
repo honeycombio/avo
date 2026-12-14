@@ -6,9 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 	"testing"
 
@@ -157,25 +155,12 @@ func assemble(t *testing.T, arch string, seeds []int64, f *ir.File, p printer.Pr
 		fmt.Fprintf(&stubs, "//go:noescape\nfunc %s(st *state, a, b uint64)\n\n", name)
 		fmt.Fprintf(&table, "\t{%q, %d, %s},\n", name, s, name)
 	}
-	dir := t.TempDir()
-	for name, content := range map[string][]byte{
-		"go.mod":                  []byte("module fuzz\n\ngo 1.23\n"),
+	return test.BuildProgram(t, map[string][]byte{
 		"main.go":                 main,
 		"programs.go":             fmt.Appendf(nil, "package main\n\n%svar programs = []program{\n%s}\n", &stubs, &table),
 		"programs_" + arch + ".s": asm,
 		"callee_" + arch + ".s":   callee(arch),
-	} {
-		if err := os.WriteFile(filepath.Join(dir, name), content, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	cmd := exec.Command(test.GoTool(), "build", "-o", "fuzz", ".")
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH="+arch, "CGO_ENABLED=0", "GOWORK=off", "GOFLAGS=")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%s: %v\n%s", arch, err, out)
-	}
-	return filepath.Join(dir, "fuzz")
+	}, "GOOS=linux", "GOARCH="+arch)
 }
 
 // run runs a command, with another to run it if not empty, and returns the lines
@@ -185,14 +170,7 @@ func run(t *testing.T, with string, command ...string) []string {
 	if with != "" {
 		command = append([]string{with}, command...)
 	}
-	cmd := exec.Command(command[0], command[1:]...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("%v: %v\n%s", command, err, &stderr)
-	}
-	return strings.Split(strings.TrimSpace(string(out)), "\n")
+	return test.RunProgram(t, command...)
 }
 
 // TestVariety checks that what the lowering does with the programs includes its
