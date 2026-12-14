@@ -14,7 +14,7 @@ limit=200000
 
 # Reversed, to show the change from the base version to the one under test.
 compare() {
-    git --no-pager diff -R --no-color --no-ext-diff "$@" -- '*.s' '*.go'
+    git --no-pager diff -R --no-color --no-ext-diff --src-prefix=b/ --dst-prefix=a/ "$@" -- '*.s' '*.go'
 }
 
 changes=$(compare --numstat | awk '{ add += $1; del += $2 } END { if (NR) printf "+%d -%d", add, del; else print "none" }')

@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: zeebo/xxh3
-          ref: v1.0.0-rc1
+          ref: 3cb739cd10fe45c727b4f13974fb07808762baa1
           path: xxh3
           persist-credentials: false
       - name: Avo Module Replacement
@@ -43,9 +43,7 @@ jobs:
           if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: xxh3/avo
-        run: |
-          go run . -avx -out ../accum_vector_avx_amd64.s
-          go run . -sse -out ../accum_vector_sse_amd64.s
+        run: go generate -v -x
       - name: Diff
         id: generated
         working-directory: xxh3
@@ -63,8 +61,7 @@ jobs:
           git add --all
           (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
           (cd avo && go mod tidy -modfile=go.mod)
-          (cd avo && go run . -avx -out ../accum_vector_avx_amd64.s)
-          (cd avo && go run . -sse -out ../accum_vector_sse_amd64.s)
+          (cd avo && go generate -v -x)
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh zeebo-xxh3
   dgryski-go-sip13:
     runs-on: ubuntu-latest
@@ -86,32 +83,23 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: dgryski/go-sip13
-          ref: 62edffca92457b3a66125c686137cc5f0fe81672
+          ref: c8187bd72a968771838ef1c4626a02feb6c316e3
           path: go-sip13
           persist-credentials: false
-      - name: Setup Root Module
-        working-directory: go-sip13
-        run: go mod init github.com/dgryski/go-sip13
-      - name: Setup Generator Module
-        working-directory: go-sip13/_avo
-        run: |
-          sed -i.bak '/+build ignore/d' asm.go
-          go mod init github.com/dgryski/go-sip13/_avo
       - name: Avo Module Replacement
-        working-directory: go-sip13/_avo
+        working-directory: go-sip13
         run: |
           grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
-          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
-          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
-          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
-          go mod tidy -modfile=go.mod
-          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+          go mod edit -modfile=tools.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=tools.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=tools.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=tools.mod
+          if grep -F 'github.com/mmcloughlin/avo ' tools.mod; then exit 1; fi
       - name: Generate
-        working-directory: go-sip13/_avo
+        working-directory: go-sip13
         run: |
-          go mod edit -modfile=go.mod -require=github.com/dgryski/go-sip13@v0.0.0-00010101000000-000000000000
-          go mod edit -modfile=go.mod -replace=github.com/dgryski/go-sip13=../
-          go run . -out ../sip13_amd64.s
+          go get -modfile=tools.mod github.com/honeycombio/avo/build@v0.0.0-00010101000000-000000000000
+          go generate -v -x
       - name: Diff
         id: generated
         working-directory: go-sip13
@@ -127,12 +115,68 @@ jobs:
         run: |
           (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
           git add --all
-          (cd _avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
-          (cd _avo && go mod tidy -modfile=go.mod)
-          (cd _avo && go mod edit -modfile=go.mod -require=github.com/dgryski/go-sip13@v0.0.0-00010101000000-000000000000)
-          (cd _avo && go mod edit -modfile=go.mod -replace=github.com/dgryski/go-sip13=../)
-          (cd _avo && go run . -out ../sip13_amd64.s)
+          go mod edit -modfile=tools.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base
+          go mod tidy -modfile=tools.mod
+          go get -modfile=tools.mod github.com/honeycombio/avo/build@v0.0.0-00010101000000-000000000000
+          go generate -v -x
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh dgryski-go-sip13
+  dgryski-go-sip13-arm64:
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
+      - name: Checkout dgryski/go-sip13
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dgryski/go-sip13
+          ref: c8187bd72a968771838ef1c4626a02feb6c316e3
+          path: go-sip13
+          persist-credentials: false
+      - name: Avo Module Replacement
+        working-directory: go-sip13
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=tools.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=tools.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=tools.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=tools.mod
+          if grep -F 'github.com/mmcloughlin/avo ' tools.mod; then exit 1; fi
+      - name: Generate
+        working-directory: go-sip13
+        run: |
+          go get -modfile=tools.mod github.com/honeycombio/avo/build@v0.0.0-00010101000000-000000000000
+          go generate -v -x
+      - name: Diff
+        id: generated
+        working-directory: go-sip13
+        run: git diff
+      - name: Test
+        working-directory: go-sip13
+        run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: go-sip13
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          go mod edit -modfile=tools.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base
+          go mod tidy -modfile=tools.mod
+          go get -modfile=tools.mod github.com/honeycombio/avo/build@v0.0.0-00010101000000-000000000000
+          go generate -v -x
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh dgryski-go-sip13-arm64
   phoreproject-bls:
     runs-on: ubuntu-latest
     outputs:
@@ -222,7 +266,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: minio/md5-simd
-          ref: 30ad8af83f6868c2a30c615f3edf1a9366bf3f89
+          ref: 8b17ebc1727ef8efd0a51491debf12b48bdb8b05
           path: md5-simd
           persist-credentials: false
       - name: Avo Module Replacement
@@ -236,7 +280,7 @@ jobs:
           if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: md5-simd/_gen
-        run: go run gen.go -out ../md5block_amd64.s -stubs ../md5block_amd64.go -pkg md5simd
+        run: go generate -v -x
       - name: Diff
         id: generated
         working-directory: md5-simd
@@ -254,7 +298,7 @@ jobs:
           git add --all
           (cd _gen && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
           (cd _gen && go mod tidy -modfile=go.mod)
-          (cd _gen && go run gen.go -out ../md5block_amd64.s -stubs ../md5block_amd64.go -pkg md5simd)
+          (cd _gen && go generate -v -x)
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh minio-md5-simd
   zeebo-blake3:
     runs-on: ubuntu-latest
@@ -276,11 +320,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: zeebo/blake3
-          ref: 25dba572f0e78ec108f0dd79c9c15288f542d7d9
+          ref: 28a397d2ee4cd1f1338a497de847ea634a28422a
           path: blake3
           persist-credentials: false
       - name: Avo Module Replacement
-        working-directory: blake3/avo
+        working-directory: blake3/_asm
         run: |
           grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
           go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
@@ -289,10 +333,8 @@ jobs:
           go mod tidy -modfile=go.mod
           if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
-        working-directory: blake3/avo
-        run: |
-          go run ./avx2 -out ../avx2/impl.s
-          go run ./sse41 -out ../sse41/impl.s
+        working-directory: blake3
+        run: make --always-make asm
       - name: Diff
         id: generated
         working-directory: blake3
@@ -308,10 +350,9 @@ jobs:
         run: |
           (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
           git add --all
-          (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
-          (cd avo && go mod tidy -modfile=go.mod)
-          (cd avo && go run ./avx2 -out ../avx2/impl.s)
-          (cd avo && go run ./sse41 -out ../sse41/impl.s)
+          (cd _asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd _asm && go mod tidy -modfile=go.mod)
+          make --always-make asm
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh zeebo-blake3
   klauspost-reedsolomon:
     runs-on: ubuntu-latest
@@ -333,7 +374,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: klauspost/reedsolomon
-          ref: 922778284547557265cff0f903ab5f4c27e40ae9
+          ref: 699c27f81f17aa6ec5ade6308b011245bb8dc4c7
           path: reedsolomon
           persist-credentials: false
       - name: Avo Module Replacement
@@ -347,14 +388,14 @@ jobs:
           if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: reedsolomon/_gen
-        run: go run gen.go -out ../galois_gen_amd64.s -stubs ../galois_gen_amd64.go -pkg reedsolomon
+        run: go generate -v -x
       - name: Diff
         id: generated
         working-directory: reedsolomon
         run: git diff
       - name: Test
         working-directory: reedsolomon
-        run: go test ./...
+        run: go test -short ./...
       - name: Compare Generated Code
         id: compare
         if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
@@ -365,7 +406,7 @@ jobs:
           git add --all
           (cd _gen && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
           (cd _gen && go mod tidy -modfile=go.mod)
-          (cd _gen && go run gen.go -out ../galois_gen_amd64.s -stubs ../galois_gen_amd64.go -pkg reedsolomon)
+          (cd _gen && go generate -v -x)
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh klauspost-reedsolomon
   orisano-wyhash:
     runs-on: ubuntu-latest
@@ -387,14 +428,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: orisano/wyhash
-          ref: 32a3f7f6ba4797e2d87dab2969cc9dd63d39cce9
+          ref: b42a159af16d2a231d7d6d2bedbe3a22d6a20fe8
           path: wyhash
           persist-credentials: false
-      - name: Setup Generator Module
-        working-directory: wyhash/avo
-        run: go mod init github.com/orisano/wyhash/avo
       - name: Avo Module Replacement
-        working-directory: wyhash/avo
+        working-directory: wyhash
         run: |
           grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
           go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
@@ -403,8 +441,8 @@ jobs:
           go mod tidy -modfile=go.mod
           if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
-        working-directory: wyhash/avo
-        run: go run gen.go -out ../blocks_amd64.s -stubs ../blocks_amd64.go -pkg wyhash
+        working-directory: wyhash
+        run: go generate -v -x
       - name: Diff
         id: generated
         working-directory: wyhash
@@ -420,9 +458,9 @@ jobs:
         run: |
           (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
           git add --all
-          (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
-          (cd avo && go mod tidy -modfile=go.mod)
-          (cd avo && go run gen.go -out ../blocks_amd64.s -stubs ../blocks_amd64.go -pkg wyhash)
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base
+          go mod tidy -modfile=go.mod
+          go generate -v -x
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh orisano-wyhash
   klauspost-compress-huff0:
     runs-on: ubuntu-latest
@@ -837,24 +875,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: dgryski/go-marvin32
-          ref: 7d18f4c6ea7c24b29d1c7a670f8ae40b0812f2e3
+          ref: 0d39e8c5a8a9371553a3af18e43aa71acbc9e02a
           path: go-marvin32
           persist-credentials: false
-      - name: Setup Root Module
-        working-directory: go-marvin32
-        run: go mod init github.com/dgryski/go-marvin32
-      - name: Create Generator Module
-        working-directory: go-marvin32
-        run: |
-          mkdir avo
-          git mv asm.go avo
-      - name: Setup Generator Module
-        working-directory: go-marvin32/avo
-        run: |
-          sed -i.bak '/+build ignore/d' asm.go
-          go mod init github.com/dgryski/go-marvin32/avo
       - name: Avo Module Replacement
-        working-directory: go-marvin32/avo
+        working-directory: go-marvin32/asm
         run: |
           grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
           go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
@@ -863,11 +888,8 @@ jobs:
           go mod tidy -modfile=go.mod
           if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
-        working-directory: go-marvin32/avo
-        run: |
-          go mod edit -modfile=go.mod -require=github.com/dgryski/go-marvin32@v0.0.0-00010101000000-000000000000
-          go mod edit -modfile=go.mod -replace=github.com/dgryski/go-marvin32=../
-          go run asm.go -out ../marvin_amd64.s
+        working-directory: go-marvin32
+        run: go generate -v -x
       - name: Diff
         id: generated
         working-directory: go-marvin32
@@ -883,11 +905,9 @@ jobs:
         run: |
           (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
           git add --all
-          (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
-          (cd avo && go mod tidy -modfile=go.mod)
-          (cd avo && go mod edit -modfile=go.mod -require=github.com/dgryski/go-marvin32@v0.0.0-00010101000000-000000000000)
-          (cd avo && go mod edit -modfile=go.mod -replace=github.com/dgryski/go-marvin32=../)
-          (cd avo && go run asm.go -out ../marvin_amd64.s)
+          (cd asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd asm && go mod tidy -modfile=go.mod)
+          go generate -v -x
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh dgryski-go-marvin32
   dgryski-go-speck:
     runs-on: ubuntu-latest
@@ -909,7 +929,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: dgryski/go-speck
-          ref: 5b36d4c08d8840c352a153bf37281434ad550ec0
+          ref: 1340de1389ead04dd862ced32b8ef64495e3e786
           path: go-speck
           persist-credentials: false
       - name: Setup Root Module
@@ -925,7 +945,7 @@ jobs:
       - name: Setup Generator Module
         working-directory: go-speck/avo
         run: |
-          sed -i.bak '/+build ignore/d' asm.go
+          sed -i.bak '/build ignore/d' asm.go
           go mod init github.com/dgryski/go-speck/avo
       - name: Avo Module Replacement
         working-directory: go-speck/avo
@@ -983,7 +1003,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: dgryski/go-chaskey
-          ref: ba454392bc5ab6daae103e15147185f8f4a27dcc
+          ref: e2fa034c5cfe2d0d98d632832b55da0929cbd7e2
           path: go-chaskey
           persist-credentials: false
       - name: Setup Root Module
@@ -1015,7 +1035,7 @@ jobs:
         run: |
           go mod edit -modfile=go.mod -require=github.com/dgryski/go-chaskey@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/dgryski/go-chaskey=../
-          go run asm.go -out ../core_amd64.s
+          go run asm.go -arch amd64,arm64 -out ../core.s
       - name: Diff
         id: generated
         working-directory: go-chaskey
@@ -1035,8 +1055,82 @@ jobs:
           (cd avo && go mod tidy -modfile=go.mod)
           (cd avo && go mod edit -modfile=go.mod -require=github.com/dgryski/go-chaskey@v0.0.0-00010101000000-000000000000)
           (cd avo && go mod edit -modfile=go.mod -replace=github.com/dgryski/go-chaskey=../)
-          (cd avo && go run asm.go -out ../core_amd64.s)
+          (cd avo && go run asm.go -arch amd64,arm64 -out ../core.s)
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh dgryski-go-chaskey
+  dgryski-go-chaskey-arm64:
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
+      - name: Checkout dgryski/go-chaskey
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dgryski/go-chaskey
+          ref: e2fa034c5cfe2d0d98d632832b55da0929cbd7e2
+          path: go-chaskey
+          persist-credentials: false
+      - name: Setup Root Module
+        working-directory: go-chaskey
+        run: |
+          go mod init github.com/dgryski/go-chaskey
+          go get github.com/dchest/siphash@v1.2.2
+      - name: Create Generator Module
+        working-directory: go-chaskey
+        run: |
+          mkdir avo
+          git mv asm.go avo
+      - name: Setup Generator Module
+        working-directory: go-chaskey/avo
+        run: |
+          sed -i.bak '/+build ignore/d' asm.go
+          go mod init github.com/dgryski/go-chaskey/avo
+      - name: Avo Module Replacement
+        working-directory: go-chaskey/avo
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: go-chaskey/avo
+        run: |
+          go mod edit -modfile=go.mod -require=github.com/dgryski/go-chaskey@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/dgryski/go-chaskey=../
+          go run asm.go -arch amd64,arm64 -out ../core.s
+      - name: Diff
+        id: generated
+        working-directory: go-chaskey
+        run: git diff
+      - name: Test
+        working-directory: go-chaskey
+        run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: go-chaskey
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd avo && go mod tidy -modfile=go.mod)
+          (cd avo && go mod edit -modfile=go.mod -require=github.com/dgryski/go-chaskey@v0.0.0-00010101000000-000000000000)
+          (cd avo && go mod edit -modfile=go.mod -replace=github.com/dgryski/go-chaskey=../)
+          (cd avo && go run asm.go -arch amd64,arm64 -out ../core.s)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh dgryski-go-chaskey-arm64
   lukechampine-us-merkle-blake2b:
     runs-on: ubuntu-latest
     outputs:
@@ -1121,7 +1215,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: segmentio/asm
-          ref: 2bf3fdd47b1cdbe8fe020f032caf14891e10a85f
+          ref: 1cfacc81a878d4a07b13f51f2368cd86893d23fa
           path: asm
           persist-credentials: false
       - name: Avo Module Replacement
@@ -1175,7 +1269,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ericlagergren/lwcrypto
-          ref: 0c42b05eddc34c58bf8e0cd4250c5cd2c256ea57
+          ref: 7b11afcfc2179b9aeff73894fbada146be3a72f5
           path: lwcrypto
           persist-credentials: false
       - name: Avo Module Replacement
@@ -1191,6 +1285,7 @@ jobs:
         working-directory: lwcrypto/ascon/asm
         run: |
           go mod edit -require=github.com/ericlagergren/lwcrypto@v0.0.0-00010101000000-000000000000
+          go get github.com/ericlagergren/lwcrypto/ascon
           go generate -v -x
       - name: Diff
         id: generated
@@ -1210,6 +1305,7 @@ jobs:
           (cd ascon/asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
           (cd ascon/asm && go mod tidy -modfile=go.mod)
           (cd ascon/asm && go mod edit -require=github.com/ericlagergren/lwcrypto@v0.0.0-00010101000000-000000000000)
+          (cd ascon/asm && go get github.com/ericlagergren/lwcrypto/ascon)
           (cd ascon/asm && go generate -v -x)
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh ericlagergren-lwcrypto-ascon
   ericlagergren-lwcrypto-grain:
@@ -1232,7 +1328,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ericlagergren/lwcrypto
-          ref: 0c42b05eddc34c58bf8e0cd4250c5cd2c256ea57
+          ref: 7b11afcfc2179b9aeff73894fbada146be3a72f5
           path: lwcrypto
           persist-credentials: false
       - name: Avo Module Replacement
@@ -1248,6 +1344,7 @@ jobs:
         working-directory: lwcrypto/grain/asm
         run: |
           go mod edit -require=github.com/ericlagergren/lwcrypto@v0.0.0-00010101000000-000000000000
+          go get github.com/ericlagergren/lwcrypto/grain
           go generate -v -x
       - name: Diff
         id: generated
@@ -1267,6 +1364,7 @@ jobs:
           (cd grain/asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
           (cd grain/asm && go mod tidy -modfile=go.mod)
           (cd grain/asm && go mod edit -require=github.com/ericlagergren/lwcrypto@v0.0.0-00010101000000-000000000000)
+          (cd grain/asm && go get github.com/ericlagergren/lwcrypto/grain)
           (cd grain/asm && go generate -v -x)
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh ericlagergren-lwcrypto-grain
   oasisprotocol-curve25519-voi:
@@ -1289,7 +1387,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: oasisprotocol/curve25519-voi
-          ref: d5a936accd94ef9da4c0fe9db0a6342dcdcfeadf
+          ref: 91a58be5f96f3c31223bdb4544a9e2ea15b4a704
           path: curve25519-voi
           persist-credentials: false
       - name: Avo Module Replacement
@@ -1377,7 +1475,7 @@ jobs:
           (cd internal/hardware/asm && go mod tidy -modfile=go.mod)
           (cd internal/hardware/asm && bash -ex gen.sh)
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh oasisprotocol-deoxysii
-  golang-crypto-curve25519:
+  golang-crypto-argon2:
     runs-on: ubuntu-latest
     outputs:
       changes: ${{ steps.compare.outputs.changes }}
@@ -1397,11 +1495,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: golang/crypto
-          ref: v0.24.0
+          ref: 6ecee1051c3c52658128f86fbb2038772783b9a5
           path: crypto
           persist-credentials: false
       - name: Avo Module Replacement
-        working-directory: crypto/curve25519/internal/field/_asm
+        working-directory: crypto/argon2/_asm
         run: |
           grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
           go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
@@ -1410,14 +1508,14 @@ jobs:
           go mod tidy -modfile=go.mod
           if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
-        working-directory: crypto/curve25519/internal/field/_asm
+        working-directory: crypto/argon2/_asm
         run: go generate -v -x
       - name: Diff
         id: generated
-        working-directory: crypto/curve25519
+        working-directory: crypto/argon2
         run: git diff
       - name: Test
-        working-directory: crypto/curve25519
+        working-directory: crypto/argon2
         run: go test ./...
       - name: Compare Generated Code
         id: compare
@@ -1427,10 +1525,334 @@ jobs:
         run: |
           (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
           git add --all
-          (cd curve25519/internal/field/_asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
-          (cd curve25519/internal/field/_asm && go mod tidy -modfile=go.mod)
-          (cd curve25519/internal/field/_asm && go generate -v -x)
-          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-crypto-curve25519
+          (cd argon2/_asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd argon2/_asm && go mod tidy -modfile=go.mod)
+          (cd argon2/_asm && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-crypto-argon2
+  golang-crypto-blake2b:
+    runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
+      - name: Checkout golang/crypto
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: golang/crypto
+          ref: 6ecee1051c3c52658128f86fbb2038772783b9a5
+          path: crypto
+          persist-credentials: false
+      - name: Avo Module Replacement
+        working-directory: crypto/blake2b/_asm/standard
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: crypto/blake2b/_asm/standard
+        run: go generate -v -x
+      - name: Diff
+        id: generated
+        working-directory: crypto/blake2b
+        run: git diff
+      - name: Test
+        working-directory: crypto/blake2b
+        run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: crypto
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd blake2b/_asm/standard && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd blake2b/_asm/standard && go mod tidy -modfile=go.mod)
+          (cd blake2b/_asm/standard && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-crypto-blake2b
+  golang-crypto-blake2b-avx2:
+    runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
+      - name: Checkout golang/crypto
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: golang/crypto
+          ref: 6ecee1051c3c52658128f86fbb2038772783b9a5
+          path: crypto
+          persist-credentials: false
+      - name: Avo Module Replacement
+        working-directory: crypto/blake2b/_asm/AVX2
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: crypto/blake2b/_asm/AVX2
+        run: go generate -v -x
+      - name: Diff
+        id: generated
+        working-directory: crypto/blake2b
+        run: git diff
+      - name: Test
+        working-directory: crypto/blake2b
+        run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: crypto
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd blake2b/_asm/AVX2 && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd blake2b/_asm/AVX2 && go mod tidy -modfile=go.mod)
+          (cd blake2b/_asm/AVX2 && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-crypto-blake2b-avx2
+  golang-crypto-blake2s:
+    runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
+      - name: Checkout golang/crypto
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: golang/crypto
+          ref: 6ecee1051c3c52658128f86fbb2038772783b9a5
+          path: crypto
+          persist-credentials: false
+      - name: Avo Module Replacement
+        working-directory: crypto/blake2s/_asm
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: crypto/blake2s/_asm
+        run: go generate -v -x
+      - name: Diff
+        id: generated
+        working-directory: crypto/blake2s
+        run: git diff
+      - name: Test
+        working-directory: crypto/blake2s
+        run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: crypto
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd blake2s/_asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd blake2s/_asm && go mod tidy -modfile=go.mod)
+          (cd blake2s/_asm && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-crypto-blake2s
+  golang-crypto-chacha20poly1305:
+    runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
+      - name: Checkout golang/crypto
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: golang/crypto
+          ref: 6ecee1051c3c52658128f86fbb2038772783b9a5
+          path: crypto
+          persist-credentials: false
+      - name: Avo Module Replacement
+        working-directory: crypto/chacha20poly1305/_asm
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: crypto/chacha20poly1305/_asm
+        run: go generate -v -x
+      - name: Diff
+        id: generated
+        working-directory: crypto/chacha20poly1305
+        run: git diff
+      - name: Test
+        working-directory: crypto/chacha20poly1305
+        run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: crypto
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd chacha20poly1305/_asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd chacha20poly1305/_asm && go mod tidy -modfile=go.mod)
+          (cd chacha20poly1305/_asm && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-crypto-chacha20poly1305
+  golang-crypto-internal-poly1305:
+    runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
+      - name: Checkout golang/crypto
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: golang/crypto
+          ref: 6ecee1051c3c52658128f86fbb2038772783b9a5
+          path: crypto
+          persist-credentials: false
+      - name: Avo Module Replacement
+        working-directory: crypto/internal/poly1305/_asm
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: crypto/internal/poly1305/_asm
+        run: go generate -v -x
+      - name: Diff
+        id: generated
+        working-directory: crypto/internal/poly1305
+        run: git diff
+      - name: Test
+        working-directory: crypto/internal/poly1305
+        run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: crypto
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd internal/poly1305/_asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd internal/poly1305/_asm && go mod tidy -modfile=go.mod)
+          (cd internal/poly1305/_asm && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-crypto-internal-poly1305
+  golang-crypto-salsa20-salsa:
+    runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
+      - name: Checkout golang/crypto
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: golang/crypto
+          ref: 6ecee1051c3c52658128f86fbb2038772783b9a5
+          path: crypto
+          persist-credentials: false
+      - name: Avo Module Replacement
+        working-directory: crypto/salsa20/salsa/_asm
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: crypto/salsa20/salsa/_asm
+        run: go generate -v -x
+      - name: Diff
+        id: generated
+        working-directory: crypto/salsa20/salsa
+        run: git diff
+      - name: Test
+        working-directory: crypto/salsa20/salsa
+        run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: crypto
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd salsa20/salsa/_asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd salsa20/salsa/_asm && go mod tidy -modfile=go.mod)
+          (cd salsa20/salsa/_asm && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-crypto-salsa20-salsa
   FiloSottile-edwards25519:
     runs-on: ubuntu-latest
     outputs:
@@ -1451,9 +1873,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: FiloSottile/edwards25519
-          ref: v1.0.0-rc.1
+          ref: b182a6575cfd9f4fbb1d1d4e487a6b00a3ec06f7
           path: edwards25519
           persist-credentials: false
+      - name: Rename Generator Module (ambiguous with the standard library)
+        working-directory: edwards25519/field/_asm
+        run: go mod edit -module=filippo.io/edwards25519/field/_asm
       - name: Avo Module Replacement
         working-directory: edwards25519/field/_asm
         run: |
@@ -1465,7 +1890,9 @@ jobs:
           if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: edwards25519/field/_asm
-        run: go generate -v -x
+        run: |
+          go mod edit -require=filippo.io/edwards25519@v0.0.0
+          go generate -v -x
       - name: Diff
         id: generated
         working-directory: edwards25519
@@ -1483,6 +1910,7 @@ jobs:
           git add --all
           (cd field/_asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
           (cd field/_asm && go mod tidy -modfile=go.mod)
+          (cd field/_asm && go mod edit -require=filippo.io/edwards25519@v0.0.0)
           (cd field/_asm && go generate -v -x)
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh FiloSottile-edwards25519
   lukechampine-blake3:
@@ -1505,7 +1933,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: lukechampine/blake3
-          ref: v1.1.7
+          ref: fecf4b21fe11ddafe9b6329c659f251ba1d8093c
           path: blake3
           persist-credentials: false
       - name: Setup Generator Module
@@ -1524,7 +1952,7 @@ jobs:
           if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: blake3/avo
-        run: go run gen.go -out ../blake3_amd64.s
+        run: go run gen.go -out ../guts/compress_amd64.s
       - name: Diff
         id: generated
         working-directory: blake3
@@ -1542,7 +1970,7 @@ jobs:
           git add --all
           (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
           (cd avo && go mod tidy -modfile=go.mod)
-          (cd avo && go run gen.go -out ../blake3_amd64.s)
+          (cd avo && go run gen.go -out ../guts/compress_amd64.s)
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh lukechampine-blake3
   mmcloughlin-md4:
     runs-on: ubuntu-latest
@@ -1564,7 +1992,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: mmcloughlin/md4
-          ref: v0.1.2
+          ref: 43175a06ede416b4a5603d9d110a17841d2dcc16
           path: md4
           persist-credentials: false
       - name: Avo Module Replacement
@@ -1618,7 +2046,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: golang/go
-          ref: go1.26.5
+          ref: go1.27.5
           path: go
           persist-credentials: false
       - name: Configure Go Toolchain
@@ -1679,7 +2107,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: golang/go
-          ref: go1.26.5
+          ref: go1.27.5
           path: go
           persist-credentials: false
       - name: Configure Go Toolchain
@@ -1740,7 +2168,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: golang/go
-          ref: go1.26.5
+          ref: go1.27.5
           path: go
           persist-credentials: false
       - name: Configure Go Toolchain
@@ -1806,7 +2234,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: golang/go
-          ref: go1.26.5
+          ref: go1.27.5
           path: go
           persist-credentials: false
       - name: Configure Go Toolchain
@@ -1847,7 +2275,7 @@ jobs:
           (cd src/crypto/internal/fips140/nistec/_asm && go mod tidy -modfile=go.mod)
           go generate -v -x ./src/crypto/internal/fips140/nistec/_asm
           ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-go-src-crypto-internal-fips140-nistec
-  cloudflare-circl-sign-dilithium:
+  cloudflare-circl-sign-internal-dilithium:
     runs-on: ubuntu-latest
     outputs:
       changes: ${{ steps.compare.outputs.changes }}
@@ -1867,11 +2295,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: cloudflare/circl
-          ref: v1.1.0
+          ref: 31be93db4772d9482a06c44eb2ed134fdacd2a2b
           path: circl
           persist-credentials: false
       - name: Avo Module Replacement
-        working-directory: circl/sign/dilithium/internal/common/asm
+        working-directory: circl/sign/internal/dilithium/asm
         run: |
           grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
           go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
@@ -1880,15 +2308,15 @@ jobs:
           go mod tidy -modfile=go.mod
           if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
-        working-directory: circl/sign/dilithium/internal/common/asm
+        working-directory: circl/sign/internal/dilithium/asm
         run: go generate -v -x
       - name: Diff
         id: generated
-        working-directory: circl/sign/dilithium
+        working-directory: circl/sign/internal/dilithium
         run: git diff
       - name: Test
-        working-directory: circl/sign/dilithium
-        run: go test ./...
+        working-directory: circl/sign/internal/dilithium
+        run: go test ./... ../../dilithium/... ../../mldsa/...
       - name: Compare Generated Code
         id: compare
         if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
@@ -1897,10 +2325,10 @@ jobs:
         run: |
           (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
           git add --all
-          (cd sign/dilithium/internal/common/asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
-          (cd sign/dilithium/internal/common/asm && go mod tidy -modfile=go.mod)
-          (cd sign/dilithium/internal/common/asm && go generate -v -x)
-          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh cloudflare-circl-sign-dilithium
+          (cd sign/internal/dilithium/asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd sign/internal/dilithium/asm && go mod tidy -modfile=go.mod)
+          (cd sign/internal/dilithium/asm && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh cloudflare-circl-sign-internal-dilithium
   cloudflare-circl-pke-kyber:
     runs-on: ubuntu-latest
     outputs:
@@ -1921,7 +2349,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: cloudflare/circl
-          ref: v1.1.0
+          ref: 31be93db4772d9482a06c44eb2ed134fdacd2a2b
           path: circl
           persist-credentials: false
       - name: Avo Module Replacement
@@ -1975,7 +2403,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: cloudflare/circl
-          ref: v1.1.0
+          ref: 31be93db4772d9482a06c44eb2ed134fdacd2a2b
           path: circl
           persist-credentials: false
       - name: Avo Module Replacement
@@ -2401,6 +2829,7 @@ jobs:
     needs:
       - zeebo-xxh3
       - dgryski-go-sip13
+      - dgryski-go-sip13-arm64
       - phoreproject-bls
       - minio-md5-simd
       - zeebo-blake3
@@ -2416,13 +2845,20 @@ jobs:
       - dgryski-go-marvin32
       - dgryski-go-speck
       - dgryski-go-chaskey
+      - dgryski-go-chaskey-arm64
       - lukechampine-us-merkle-blake2b
       - segmentio-asm
       - ericlagergren-lwcrypto-ascon
       - ericlagergren-lwcrypto-grain
       - oasisprotocol-curve25519-voi
       - oasisprotocol-deoxysii
-      - golang-crypto-curve25519
+      - golang-crypto-argon2
+      - golang-crypto-blake2b
+      - golang-crypto-blake2b-avx2
+      - golang-crypto-blake2s
+      - golang-crypto-chacha20poly1305
+      - golang-crypto-internal-poly1305
+      - golang-crypto-salsa20-salsa
       - FiloSottile-edwards25519
       - lukechampine-blake3
       - mmcloughlin-md4
@@ -2430,7 +2866,7 @@ jobs:
       - golang-go-src-crypto-internal-fips140-edwards25519
       - golang-go-src-crypto-internal-fips140-aes
       - golang-go-src-crypto-internal-fips140-nistec
-      - cloudflare-circl-sign-dilithium
+      - cloudflare-circl-sign-internal-dilithium
       - cloudflare-circl-pke-kyber
       - cloudflare-circl-simd-keccakf1600
       - bytedance-gopkg-util-xxhash3

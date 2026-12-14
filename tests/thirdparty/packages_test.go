@@ -98,7 +98,9 @@ func (t *PackageTest) checkout() {
 	}
 
 	// Clone. Use a shallow clone to speed up large repositories.
-	t.repopath = filepath.Join(t.WorkDir, t.Name())
+	// Same directory name as in the packages workflow, since avo names a package
+	// after its directory by default.
+	t.repopath = filepath.Join(t.WorkDir, t.Project.Repository.Name)
 	test.Exec(t.T, "git", "init", t.repopath)
 	test.Exec(t.T, "git", "-C", t.repopath, "remote", "add", "origin", t.Project.Repository.CloneURL())
 	test.Exec(t.T, "git", "-C", t.repopath, "fetch", "--depth=1", "origin", version)
