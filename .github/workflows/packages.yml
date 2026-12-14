@@ -535,7 +535,6 @@ jobs:
         run: go test -short
   dgryski-go-bloomindex:
     runs-on: ubuntu-latest
-    if: false # skip: https://github.com/mmcloughlin/avo/issues/494
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -551,7 +550,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: dgryski/go-bloomindex
-          ref: 0902316dce158c154b958ee5cfc706c62af29a42
+          ref: 5cb4aa99e19ef2fbc2c4c475f1636839573cdaee
           path: go-bloomindex
           persist-credentials: false
       - name: Setup Root Module
@@ -567,7 +566,7 @@ jobs:
       - name: Setup Generator Module
         working-directory: go-bloomindex/avo
         run: |
-          sed -i.bak '/+build ignore/d' asm.go
+          sed -i.bak '/build ignore/d' asm.go
           go mod init github.com/dgryski/go-bloomindex/avo
       - name: Avo Module Replacement
         working-directory: go-bloomindex/avo
