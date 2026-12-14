@@ -19,6 +19,7 @@ var (
 	suitefilename = flag.String("suite", "", "projects configuration")
 	preserve      = flag.Bool("preserve", false, "preserve working directories")
 	packages      = flag.String("packages", "", "comma-separated IDs of the tests to run (default all)")
+	base          = flag.String("base", "", "directory of an avo version to compare the generated code with")
 	latest        = flag.Bool("latest", false, "use latest versions of each project")
 )
 
@@ -62,6 +63,7 @@ func TestPackages(t *testing.T) {
 				Test:    tst,
 				WorkDir: dir,
 				Latest:  *latest,
+				Base:    *base,
 			}
 			pt.Run()
 		})
@@ -75,6 +77,7 @@ type PackageTest struct {
 
 	WorkDir string // working directory for the test
 	Latest  bool   // use latest version of the project
+	Base    string // avo version to compare the generated code with, if any
 
 	repopath string // path the repo is cloned to
 }
@@ -129,8 +132,13 @@ func (t *PackageTest) steps() {
 	avodir := filepath.Join(filepath.Dir(self), "..", "..")
 
 	// Run steps.
+	basedir, err := filepath.Abs(t.Base)
+	if err != nil {
+		t.Fatal(err)
+	}
 	c := &Context{
 		AvoDirectory:        avodir,
+		BaseDirectory:       basedir,
 		RepositoryDirectory: t.repopath,
 	}
 
@@ -142,7 +150,12 @@ func (t *PackageTest) steps() {
 		env = append(os.Environ(), "GOROOT="+goroot, "PATH="+path)
 	}
 
-	for _, s := range t.Package.Steps(c) {
+	steps := t.Package.Steps(c)
+	if t.Base != "" {
+		steps = append(steps, t.Package.CompareStep(c, t.Test.ID()))
+	}
+
+	for _, s := range steps {
 		for _, command := range s.Commands {
 			cmd := exec.Command("sh", "-c", command)
 			cmd.Dir = filepath.Join(t.repopath, s.WorkingDirectory)
