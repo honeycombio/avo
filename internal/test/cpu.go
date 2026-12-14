@@ -28,11 +28,36 @@ var isas = map[string]bool{
 	"SSSE3":     cpu.X86.HasSSSE3,
 }
 
+// avx512 is like isas for instruction sets that need AVX-512, or that extend
+// it.
+var avx512 = map[string]bool{
+	"AVX512F":         cpu.X86.HasAVX512F,
+	"AVX512BW":        cpu.X86.HasAVX512BW,
+	"AVX512CD":        cpu.X86.HasAVX512CD,
+	"AVX512DQ":        cpu.X86.HasAVX512DQ,
+	"AVX512VL":        cpu.X86.HasAVX512VL,
+	"AVX512BITALG":    cpu.X86.HasAVX512BITALG,
+	"AVX512IFMA":      cpu.X86.HasAVX512IFMA,
+	"AVX512VBMI":      cpu.X86.HasAVX512VBMI,
+	"AVX512VBMI2":     cpu.X86.HasAVX512VBMI2,
+	"AVX512VNNI":      cpu.X86.HasAVX512VNNI,
+	"AVX512VPOPCNTDQ": cpu.X86.HasAVX512VPOPCNTDQ,
+	"GFNI":            cpu.X86.HasAVX512GFNI,
+	"VAES":            cpu.X86.HasAVX512VAES,
+	"VPCLMULQDQ":      cpu.X86.HasAVX512VPCLMULQDQ,
+}
+
 // CPUSupports reports whether the CPU is known to support all the given
 // instruction sets, named as in the instruction database. It never is for
-// AVX-512.
+// AVX-512; see CPUSupportsAVX512.
 func CPUSupports(isa []string) bool {
 	return !slices.ContainsFunc(isa, func(s string) bool { return !isas[s] })
+}
+
+// CPUSupportsAVX512 is like CPUSupports, but may also report that the CPU supports
+// AVX-512 and its extensions.
+func CPUSupportsAVX512(isa []string) bool {
+	return !slices.ContainsFunc(isa, func(s string) bool { return !isas[s] && !avx512[s] })
 }
 
 // Repeatable reports whether an amd64 instruction can run in a test with random

@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -18,15 +16,16 @@ import (
 
 // TestActionsOnCPU checks the registers that instructions are said to read and
 // write against what the CPU does. Register allocation relies on them. It covers
-// the forms that this CPU supports, short of AVX-512.
+// the forms that this CPU supports, with all of their suffixes.
 func TestActionsOnCPU(t *testing.T) {
 	if !cpu.X86.HasAVX {
 		t.Skip("require AVX")
 	}
 
 	var forms, asm bytes.Buffer
-	fmt.Fprintf(&forms, "package main\n\nvar forms = []form{\n")
+	fmt.Fprintf(&forms, "package main\n\nconst avx512 = %v\n\nvar forms = []form{\n", cpu.X86.HasAVX512)
 	fmt.Fprintf(&asm, "#include \"textflag.h\"\n")
+	loadAndStore(&asm)
 	var stubs bytes.Buffer
 	n := 0
 	for _, i := range inst.Instructions {
@@ -38,16 +37,22 @@ func TestActionsOnCPU(t *testing.T) {
 			if !ok {
 				continue
 			}
-			name := fmt.Sprintf("f%d", n)
-			n++
-			fmt.Fprintf(&stubs, "func %s(in, out *state)\n", name)
-			fmt.Fprintf(&forms, "{name: %q, run: %s, mem: %v, in: %s, out: %s},\n",
-				i.Opcode+" "+strings.Join(f.Signature(), ", "), name, c.mem, c.in, c.out)
-			c.function(&asm, name)
+			for _, suffixes := range f.SupportedSuffixes() {
+				opcode := i.Opcode
+				for _, s := range suffixes {
+					opcode += "." + string(s)
+				}
+				name := fmt.Sprintf("f%d", n)
+				n++
+				fmt.Fprintf(&stubs, "func %s(in, out *state)\n", name)
+				fmt.Fprintf(&forms, "{name: %q, run: %s, mem: %v, in: %s, out: %s},\n",
+					opcode+" "+strings.Join(f.Signature(), ", "), name, c.mem, c.in, c.out)
+				c.function(&asm, name, opcode)
+			}
 		}
 	}
 	fmt.Fprintf(&forms, "}\n\n")
-	t.Logf("checking %d forms", n)
+	t.Logf("checking %d forms; AVX-512: %v", n, cpu.X86.HasAVX512)
 	if n == 0 {
 		t.Fatal("no forms to check")
 	}
@@ -56,51 +61,49 @@ func TestActionsOnCPU(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
-	for name, content := range map[string][]byte{
-		"go.mod":      []byte("module cpu\n\ngo 1.23\n"),
+	test.RunProgram(t, test.BuildProgram(t, map[string][]byte{
 		"main.go":     main,
 		"forms.go":    append(forms.Bytes(), stubs.Bytes()...),
 		"asm_amd64.s": asm.Bytes(),
-	} {
-		if err := os.WriteFile(filepath.Join(dir, name), content, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	cmd := exec.Command(test.GoTool(), "run", ".")
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
+	}))
 }
 
-// cpuState is the bits of the registers that a form reads or writes.
-type cpuState struct {
-	gp [14]uint64
-	y  [16][4]uint64
-}
+// cpuState is the bits of the registers that a form reads or writes, in the order of
+// the state in testdata/cpu/main.go.
+type cpuState [152]uint64
+
+// Indexes into the state, after those of the general-purpose registers.
+const (
+	cpuOpmask = 16
+	cpuVec    = 24 // eight words for each register
+)
 
 func (s cpuState) String() string {
-	return strings.ReplaceAll(fmt.Sprintf("state{gp: %#v, y: %#v}", s.gp, s.y), "0x0", "0")
+	var b strings.Builder
+	for i, mask := range s {
+		if mask != 0 {
+			fmt.Fprintf(&b, "{%d, %#x}, ", i, mask)
+		}
+	}
+	return "[]bits{" + b.String() + "}"
 }
 
 var cpuGP = []string{"AX", "CX", "DX", "BX", "SI", "DI", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15"}
 
 // cpuForm is an instruction form with registers chosen for its operands.
 type cpuForm struct {
-	text    string
+	args    string
 	mem     bool
 	in, out cpuState
 }
 
 func newCPUForm(opcode string, f inst.Form) (*cpuForm, bool) {
-	if !test.CPUSupports(f.ISA) {
+	if !test.CPUSupportsAVX512(f.ISA) {
 		return nil, false
 	}
 	c := &cpuForm{}
 	gp := []string{"BX", "SI", "DI", "R8", "R9"}
-	vec := 1
+	vec, opmask := 1, 1
 	var args []string
 	for _, op := range f.Operands {
 		switch t := op.Type; t {
@@ -126,15 +129,19 @@ func newCPUForm(opcode string, f inst.Form) (*cpuForm, bool) {
 		case "xmm0":
 			args = append(args, "X0")
 			c.addImplicit(t, op.Action)
-		case "xmm", "ymm":
+		case "xmm", "ymm", "zmm":
 			args = append(args, fmt.Sprintf("%s%d", strings.ToUpper(t[:1]), vec))
 			c.addVec(vec, t, op.Action)
 			vec++
+		case "k":
+			args = append(args, fmt.Sprintf("K%d", opmask))
+			c.addOpmask(opmask, op.Action)
+			opmask++
 		default:
 			switch {
 			case strings.HasPrefix(t, "imm"):
 				args = append(args, "$1")
-			case slices.Contains([]string{"m8", "m16", "m32", "m64", "m128", "m256"}, t):
+			case slices.Contains([]string{"m8", "m16", "m32", "m64", "m128", "m256", "m512"}, t):
 				args = append(args, "(R13)")
 				c.mem = true
 				c.addGP("R13", "r64", inst.R)
@@ -149,15 +156,17 @@ func newCPUForm(opcode string, f inst.Form) (*cpuForm, bool) {
 		}
 	}
 	if strings.HasPrefix(opcode, "V") {
-		// These clear the rest of a vector register they write, which avo does
-		// not take into account (issue 128).
-		for r, y := range c.out.y {
-			if y[0] != 0 {
-				c.out.y[r] = [4]uint64{1<<64 - 1, 1<<64 - 1, 1<<64 - 1, 1<<64 - 1}
+		// These clear the rest of a vector register they write, which avo takes into
+		// account separately (see pass.ZeroExtendVectorOutputs).
+		for i := cpuVec; i < len(c.out); i += 8 {
+			if c.out[i] != 0 {
+				for j := range 8 {
+					c.out[i+j] = 1<<64 - 1
+				}
 			}
 		}
 	}
-	c.text = opcode + " " + strings.Join(args, ", ")
+	c.args = strings.Join(args, ", ")
 	return c, true
 }
 
@@ -166,7 +175,7 @@ func (c *cpuForm) addGP(name, typ string, a inst.Action) {
 	r := slices.Index(cpuGP, name)
 	mask := map[string]uint64{"r8": 0xff, "r16": 0xffff, "r32": 0xffffffff, "r64": 1<<64 - 1}[typ]
 	if a.Read() {
-		c.in.gp[r] |= mask
+		c.in[r] |= mask
 	}
 	if a.Write() {
 		if typ == "r32" {
@@ -175,21 +184,30 @@ func (c *cpuForm) addGP(name, typ string, a inst.Action) {
 				// CMPXCHGL and CMOV may leave all of it alone. This is safe: no
 				// other register can be given the upper half while the lower half
 				// is in use.
-				c.in.gp[r] = mask
+				c.in[r] = mask
 			}
 		}
-		c.out.gp[r] |= mask
+		c.out[r] |= mask
 	}
 }
 
 func (c *cpuForm) addVec(r int, typ string, a inst.Action) {
-	for j := range map[string]int{"xmm": 2, "ymm": 4}[typ] {
+	for j := range map[string]int{"xmm": 2, "ymm": 4, "zmm": 8}[typ] {
 		if a.Read() {
-			c.in.y[r][j] = 1<<64 - 1
+			c.in[cpuVec+8*r+j] = 1<<64 - 1
 		}
 		if a.Write() {
-			c.out.y[r][j] = 1<<64 - 1
+			c.out[cpuVec+8*r+j] = 1<<64 - 1
 		}
+	}
+}
+
+func (c *cpuForm) addOpmask(r int, a inst.Action) {
+	if a.Read() {
+		c.in[cpuOpmask+r] = 1<<64 - 1
+	}
+	if a.Write() {
+		c.out[cpuOpmask+r] = 1<<64 - 1
 	}
 }
 
@@ -217,22 +235,51 @@ func (c *cpuForm) addImplicit(name string, a inst.Action) bool {
 
 // function writes a function that loads all registers from a state, executes the
 // instruction, and stores all registers to another state.
-func (c *cpuForm) function(w *bytes.Buffer, name string) {
-	const vec = 128 // offset of the vector registers
-	fmt.Fprintf(w, "\nTEXT ·%s(SB), NOSPLIT, $16-16\n\tXORL AX, AX\n\tMOVQ in+0(FP), AX\n", name)
+func (c *cpuForm) function(w *bytes.Buffer, name, opcode string) {
+	fmt.Fprintf(w, "\nTEXT ·%s(SB), NOSPLIT, $16-16\n", name)
+	for _, i := range []string{
+		"XORL AX, AX", // sets the flags
+		"MOVQ in+0(FP), AX",
+		"CALL load<>(SB)",
+		opcode + " " + c.args,
+		"MOVQ AX, 0(SP)",
+		"MOVQ out+8(FP), AX",
+		"CALL store<>(SB)",
+		"MOVQ 0(SP), CX",
+		"MOVQ CX, 0(AX)",
+		"VZEROUPPER",
+		"RET",
+	} {
+		fmt.Fprintf(w, "\t%s\n", i)
+	}
+}
+
+// loadAndStore writes functions that load all registers from the state at AX, and
+// store all but AX to it.
+func loadAndStore(w *bytes.Buffer) {
+	var load, store []string
+	add := func(mov, r string, i int) {
+		load = append(load, fmt.Sprintf("%s %d(AX), %s", mov, 8*i, r))
+		if r != "AX" {
+			store = append(store, fmt.Sprintf("%s %s, %d(AX)", mov, r, 8*i))
+		}
+	}
 	for r := range 16 {
-		fmt.Fprintf(w, "\tVMOVDQU %d(AX), Y%d\n", vec+32*r, r)
+		if cpu.X86.HasAVX512 {
+			add("VMOVDQU64", fmt.Sprintf("Z%d", r), cpuVec+8*r)
+		} else {
+			add("VMOVDQU", fmt.Sprintf("Y%d", r), cpuVec+8*r)
+		}
 	}
-	for r := len(cpuGP) - 1; r >= 0; r-- {
-		fmt.Fprintf(w, "\tMOVQ %d(AX), %s\n", 8*r, cpuGP[r])
+	if cpu.X86.HasAVX512 {
+		for r := range 8 {
+			add("KMOVQ", fmt.Sprintf("K%d", r), cpuOpmask+r)
+		}
 	}
-	fmt.Fprintf(w, "\t%s\n\tMOVQ AX, 0(SP)\n\tMOVQ out+8(FP), AX\n", c.text)
-	for r := 1; r < len(cpuGP); r++ {
-		fmt.Fprintf(w, "\tMOVQ %s, %d(AX)\n", cpuGP[r], 8*r)
+	for r, name := range slices.Backward(cpuGP) { // AX last
+		add("MOVQ", name, r)
 	}
-	fmt.Fprintf(w, "\tMOVQ 0(SP), CX\n\tMOVQ CX, 0(AX)\n")
-	for r := range 16 {
-		fmt.Fprintf(w, "\tVMOVDQU Y%d, %d(AX)\n", r, vec+32*r)
+	for name, instructions := range map[string][]string{"load": load, "store": store} {
+		fmt.Fprintf(w, "\nTEXT %s<>(SB), NOSPLIT|NOFRAME, $0\n\t%s\n\tRET\n", name, strings.Join(instructions, "\n\t"))
 	}
-	fmt.Fprintf(w, "\tVZEROUPPER\n\tRET\n")
 }

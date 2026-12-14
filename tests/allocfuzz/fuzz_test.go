@@ -5,8 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -145,30 +143,9 @@ func run(t *testing.T, programs []compiled) []string {
 		}
 		fmt.Fprintf(&table, "\t{%d, %s, %s},\n", p.seed, p.reference.Name, p.test.Name)
 	}
-	dir := t.TempDir()
-	for name, content := range map[string][]byte{
-		"go.mod":           []byte("module fuzz\n\ngo 1.23\n"),
+	return test.RunProgram(t, test.BuildProgram(t, map[string][]byte{
 		"main.go":          main,
 		"programs.go":      fmt.Appendf(nil, "package main\n\n%svar programs = []program{\n%s}\n", &stubs, &table),
 		"programs_amd64.s": assembly(t, fns...),
-	} {
-		if err := os.WriteFile(filepath.Join(dir, name), content, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	exe := filepath.Join(dir, "fuzz")
-	cmd := exec.Command(test.GoTool(), "build", "-o", exe, ".")
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOWORK=off", "GOFLAGS=")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
-	var stderr bytes.Buffer
-	cmd = exec.Command(exe)
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("%v\n%s", err, &stderr)
-	}
-	return strings.Split(strings.TrimSpace(string(out)), "\n")
+	}))
 }
