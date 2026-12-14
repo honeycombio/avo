@@ -1269,7 +1269,7 @@ jobs:
       - name: Compile Go Toolchain
         working-directory: go/src
         run: ./make.bash
-      - name: Fix Outdated Names in Generator
+      - name: Fix Outdated Names in Generator (until go.dev/cl/872605)
         working-directory: go/src/crypto/internal/fips140/aes/_asm/standard
         run: |
           sed -i 's#Package("crypto/aes")#Package("crypto/internal/fips140/aes")#' aes_amd64.go

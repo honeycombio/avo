@@ -913,7 +913,7 @@
                             ]
                         },
                         {
-                            "name": "Fix Outdated Names in Generator",
+                            "name": "Fix Outdated Names in Generator (until go.dev/cl/872605)",
                             "dir": "src/crypto/internal/fips140/aes/_asm/standard",
                             "commands": [
                                 "sed -i 's#Package(\"crypto/aes\")#Package(\"crypto/internal/fips140/aes\")#' aes_amd64.go",
