@@ -43,6 +43,16 @@ var (
 		"arm64": regexp.MustCompile(`^(B|BL|BR|BLR|B(EQ|NE|CS|HS|CC|LO|MI|PL|VS|VC|HI|LS|GE|LT|GT|LE)|CBN?ZW?|TBN?Z|JMP|CALL|RET|ERET|DRPS|SVC|HVC|SMC|DUFF[A-Z]+)$`),
 	}
 
+	// arm64 instructions that read the condition flags. Besides these, all with
+	// a condition as an operand do. CTERM computes V from C.
+	nativeFlagsRead = regexp.MustCompile(`^((ADC|SBC|NGC)S?W?|CTERM(EQ|NE)W?|CFINV|AXFLAG|XAFLAG|RMIF|SETF(8|16))$|^MRS NZCV\b`)
+	nativeCondition = regexp.MustCompile(`^(EQ|NE|CS|HS|CC|LO|MI|PL|VS|VC|HI|LS|GE|LT|GT|LE)$`)
+
+	// arm64 instructions that set the condition flags, whatever they were.
+	nativeFlagsSet = regexp.MustCompile(`^((ADD|SUB|AND|BIC|NEG)SW?|(CMP|CMN|TST)W?|FCMPE?[HSD]|` +
+		`ZCMP(EQ|GE|GT|HI|HS|LE|LO|LS|LT|NE)|ZN?MATCH|PWHILE[A-Z]+|PPTEST|PPFIRST|PPNEXT|` +
+		`P(AND|BIC|BRKA|BRKB|BRKN|BRKPA|BRKPB|EOR|NAND|NOR|ORN|ORR|RDFFR)S)$|^MSR .*, *NZCV$|^MRS RNDR(RS)?\b`)
+
 	// Pointer authentication, which changes registers that the text does not
 	// name: the link register, or R17.
 	nativePointerAuth = regexp.MustCompile(`^(PAC|AUT|XPAC)`)
@@ -109,6 +119,9 @@ func (n *Native) check(reads, writes []operand.Op) error {
 		}
 	}
 	if err := n.checkStatements(); err != nil {
+		return err
+	}
+	if err := n.checkFlags(); err != nil {
 		return err
 	}
 	if err := n.checkPlaceholders(operandRegisters(ops)); err != nil {
@@ -194,6 +207,33 @@ func (n *Native) checkStatements() error {
 		}
 	}
 	return nil
+}
+
+// checkFlags checks that arm64 text sets the flags before it reads them. What
+// avo generates for an amd64 instruction in between may change them, even if the
+// amd64 one does not, or not in the same way. On amd64 there is no such risk,
+// as instructions are printed as they are.
+func (n *Native) checkFlags() error {
+	if n.Arch != "arm64" {
+		return nil
+	}
+	for _, s := range n.statements() {
+		if nativeMatch(nativeFlagsSet, s) {
+			return nil
+		}
+		op, list, last := splitOperands(s)
+		if nativeMatch(nativeFlagsRead, s) || slices.ContainsFunc(append(list, last), nativeCondition.MatchString) {
+			return fmt.Errorf("%s reads flags that the text does not set before it; set them in the same text, "+
+				"since they may change between two instructions", op)
+		}
+	}
+	return nil
+}
+
+// nativeMatch reports whether re matches the opcode of instruction s, or all of it.
+func nativeMatch(re *regexp.Regexp, s string) bool {
+	op, _, _ := strings.Cut(s, " ")
+	return re.MatchString(op) || re.MatchString(s)
 }
 
 // checkPlaceholders checks that the text names registers only as operands.

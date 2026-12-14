@@ -2,6 +2,12 @@
 
 Releases up to v0.6.0 are those of [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo/releases).
 
+## Unreleased
+
+### Fixed
+
+* `ARM64` text that reads condition flags which it did not set is now an error. The documentation already ruled this out, but it was accepted, and the result could be silently wrong: an amd64 instruction in between, such as `BSRQ`, may become arm64 ones that change the flags. Set the flags in the same text.
+
 ## v0.7.1 (2026-12-13)
 
 Fixes a regression in v0.7.0: some functions with a `CALL` failed with "failed to allocate registers". If that is the case for yours, add `NoRegisterArguments`. Other generated code does not change.
