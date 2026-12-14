@@ -221,6 +221,10 @@ estimated from Github star count collected on Sep 1, 2026.
 :star: 1.7k
 > CIRCL: Cloudflare Interoperable Reusable Cryptographic Library
 
+<img src="https://images.weserv.nl?fit=cover&h=24&mask=circle&maxage=7d&url=https%3A%2F%2Fgithub.com%2Fpierrec.png&w=24" width="24" height="24" hspace="4" valign="middle" /> [pierrec / **lz4**](https://github.com/pierrec/lz4)
+:star: 978
+> LZ4 compression and decompression in pure Go
+
 <img src="https://images.weserv.nl?fit=cover&h=24&mask=circle&maxage=7d&url=https%3A%2F%2Fgithub.com%2Fsegmentio.png&w=24" width="24" height="24" hspace="4" valign="middle" /> [segmentio / **asm**](https://github.com/segmentio/asm)
 :star: 925
 > Go library providing algorithms optimized to leverage the characteristics of modern CPUs
@@ -232,10 +236,6 @@ estimated from Github star count collected on Sep 1, 2026.
 <img src="https://images.weserv.nl?fit=cover&h=24&mask=circle&maxage=7d&url=https%3A%2F%2Fgithub.com%2Fzeebo.png&w=24" width="24" height="24" hspace="4" valign="middle" /> [zeebo / **blake3**](https://github.com/zeebo/blake3)
 :star: 494
 > Pure Go implementation of BLAKE3 with AVX2 and SSE4.1 acceleration
-
-<img src="https://images.weserv.nl?fit=cover&h=24&mask=circle&maxage=7d&url=https%3A%2F%2Fgithub.com%2Flukechampine.png&w=24" width="24" height="24" hspace="4" valign="middle" /> [lukechampine / **blake3**](https://github.com/lukechampine/blake3)
-:star: 423
-> An AVX-512 accelerated implementation of the BLAKE3 cryptographic hash function
 
 See the [full list of projects using `avo`](doc/adopters.md).
 

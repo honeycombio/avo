@@ -2,6 +2,8 @@ package thirdparty
 
 import (
 	"bytes"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -232,5 +234,44 @@ func TestSuiteFileRoundtrip(t *testing.T) {
 	// Should be identical.
 	if !reflect.DeepEqual(s, roundtrip) {
 		t.Fatal("roundtrip mismatch")
+	}
+}
+
+// TestUpstreamGuard checks that the module replacement step fails if the
+// generator still depends on upstream avo.
+func TestUpstreamGuard(t *testing.T) {
+	pkg := &Package{Module: "avo/go.mod"}
+	var guard string
+	for _, s := range pkg.Steps(&Context{AvoDirectory: "avo"}) {
+		if s.Name == "Avo Module Replacement" {
+			guard = s.Commands[len(s.Commands)-1]
+		}
+	}
+
+	const replaced = "module m\n\nrequire github.com/honeycombio/avo v0.0.0\n"
+	cases := []struct {
+		Name   string
+		Module string
+		Expect bool
+	}{
+		{"replaced", replaced, true},
+		{"other_module_of_same_owner", replaced + "require github.com/mmcloughlin/md4 v0.1.2\n", true},
+		{"direct", "module m\n\nrequire github.com/mmcloughlin/avo v0.6.0\n", false},
+		{"indirect", replaced + "require github.com/mmcloughlin/avo v0.6.0 // indirect\n", false},
+	}
+	for _, c := range cases {
+		t.Run(c.Name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(c.Module), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			// Further commands must not hide the failure in a workflow, which
+			// runs all commands of a step as one script.
+			cmd := exec.Command("bash", "-e", "-c", guard+"\ntrue")
+			cmd.Dir = dir
+			if out, err := cmd.CombinedOutput(); (err == nil) != c.Expect {
+				t.Fatalf("passed = %v; expect %v\n%s", err == nil, c.Expect, out)
+			}
+		})
 	}
 }

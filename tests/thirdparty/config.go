@@ -309,6 +309,9 @@ func (p *Package) Steps(c *Context) []*Step {
 			"go mod edit -modfile=" + modfile + " -require=" + fork + "@" + invalid,
 			"go mod edit -modfile=" + modfile + " -replace=" + fork + "=" + c.AvoDirectory,
 			"go mod tidy -modfile=" + modfile,
+			// Fail if anything still depends on upstream, since the test would
+			// then pass without using the avo version under test.
+			"if grep -F '" + upstream + " ' " + modfile + "; then exit 1; fi",
 		},
 	})
 

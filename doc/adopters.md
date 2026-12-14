@@ -24,6 +24,10 @@ Universal Utilities for Go
 
 CIRCL: Cloudflare Interoperable Reusable Cryptographic Library
 
+<img src="https://images.weserv.nl?fit=cover&h=28&mask=circle&maxage=7d&url=https%3A%2F%2Fgithub.com%2Fpierrec.png&w=28" width="28" height="28" hspace="4" valign="middle" /> [pierrec / **lz4**](https://github.com/pierrec/lz4)
+
+LZ4 compression and decompression in pure Go
+
 <img src="https://images.weserv.nl?fit=cover&h=28&mask=circle&maxage=7d&url=https%3A%2F%2Fgithub.com%2Fsegmentio.png&w=28" width="28" height="28" hspace="4" valign="middle" /> [segmentio / **asm**](https://github.com/segmentio/asm)
 
 Go library providing algorithms optimized to leverage the characteristics of modern CPUs
@@ -43,6 +47,10 @@ An AVX-512 accelerated implementation of the BLAKE3 cryptographic hash function
 <img src="https://images.weserv.nl?fit=cover&h=28&mask=circle&maxage=7d&url=https%3A%2F%2Fgithub.com%2Fminio.png&w=28" width="28" height="28" hspace="4" valign="middle" /> [minio / **md5-simd**](https://github.com/minio/md5-simd)
 
 Accelerate aggregated MD5 hashing performance up to 8x for AVX512 and 4x for AVX2. Useful for server applications that need to compute many MD5 sums in parallel.
+
+<img src="https://images.weserv.nl?fit=cover&h=28&mask=circle&maxage=7d&url=https%3A%2F%2Fgithub.com%2Fminio.png&w=28" width="28" height="28" hspace="4" valign="middle" /> [minio / **minlz**](https://github.com/minio/minlz)
+
+MinLZ is a LZ77 compressor, focused on realtime data compression
 
 <img src="https://images.weserv.nl?fit=cover&h=28&mask=circle&maxage=7d&url=https%3A%2F%2Fgithub.com%2FFiloSottile.png&w=28" width="28" height="28" hspace="4" valign="middle" /> [FiloSottile / **edwards25519**](https://github.com/FiloSottile/edwards25519)
 

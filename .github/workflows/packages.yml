@@ -37,6 +37,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: xxh3/avo
         run: |
@@ -84,6 +85,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: go-sip13/_avo
         run: |
@@ -132,6 +134,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: bls/asm
         run: |
@@ -173,6 +176,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: md5-simd/_gen
         run: go run gen.go -out ../md5block_amd64.s -stubs ../md5block_amd64.go -pkg md5simd
@@ -210,6 +214,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: blake3/avo
         run: |
@@ -249,6 +254,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: reedsolomon/_gen
         run: go run gen.go -out ../galois_gen_amd64.s -stubs ../galois_gen_amd64.go -pkg reedsolomon
@@ -289,6 +295,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: wyhash/avo
         run: go run gen.go -out ../blocks_amd64.s -stubs ../blocks_amd64.go -pkg wyhash
@@ -315,7 +322,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: klauspost/compress
-          ref: v1.20.0
+          ref: b2f84ef9461aa8e944dfe8c6a9d6494a419de451
           path: compress
           persist-credentials: false
       - name: Avo Module Replacement
@@ -326,6 +333,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: compress/huff0/_generate
         run: go generate -v -x
@@ -352,7 +360,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: klauspost/compress
-          ref: v1.20.0
+          ref: b2f84ef9461aa8e944dfe8c6a9d6494a419de451
           path: compress
           persist-credentials: false
       - name: Avo Module Replacement
@@ -363,6 +371,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: compress/huff0/_generate
         run: go generate -v -x
@@ -389,7 +398,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: klauspost/compress
-          ref: v1.20.0
+          ref: b2f84ef9461aa8e944dfe8c6a9d6494a419de451
           path: compress
           persist-credentials: false
       - name: Avo Module Replacement
@@ -400,6 +409,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: compress/s2/_generate
         run: go generate -v -x
@@ -426,7 +436,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: klauspost/compress
-          ref: v1.20.0
+          ref: b2f84ef9461aa8e944dfe8c6a9d6494a419de451
           path: compress
           persist-credentials: false
       - name: Avo Module Replacement
@@ -437,6 +447,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: compress/s2/_generate
         run: go generate -v -x
@@ -463,7 +474,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: klauspost/compress
-          ref: v1.20.0
+          ref: b2f84ef9461aa8e944dfe8c6a9d6494a419de451
           path: compress
           persist-credentials: false
       - name: Avo Module Replacement
@@ -474,6 +485,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: compress/zstd/_generate
         run: go generate -v -x
@@ -500,7 +512,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: klauspost/compress
-          ref: v1.20.0
+          ref: b2f84ef9461aa8e944dfe8c6a9d6494a419de451
           path: compress
           persist-credentials: false
       - name: Avo Module Replacement
@@ -511,6 +523,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: compress/zstd/_generate
         run: go generate -v -x
@@ -564,6 +577,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: go-bloomindex/avo
         run: go run asm.go -out ../query_amd64.s
@@ -614,6 +628,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: go-marvin32/avo
         run: |
@@ -669,6 +684,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: go-speck/avo
         run: |
@@ -724,6 +740,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: go-chaskey/avo
         run: |
@@ -774,6 +791,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: us/merkle/blake2b/avo
         run: go run gen.go -out ../blake2b_amd64.s
@@ -811,6 +829,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: asm
         run: make --always-make build
@@ -848,6 +867,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: lwcrypto/ascon/asm
         run: |
@@ -887,6 +907,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: lwcrypto/grain/asm
         run: |
@@ -926,6 +947,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: curve25519-voi/internal/asm/amd64
         run: bash -ex gen.sh
@@ -963,6 +985,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: deoxysii/internal/hardware/asm
         run: bash -ex gen.sh
@@ -1000,6 +1023,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: crypto/curve25519/internal/field/_asm
         run: go generate -v -x
@@ -1037,6 +1061,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: edwards25519/field/_asm
         run: go generate -v -x
@@ -1079,6 +1104,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: blake3/avo
         run: go run gen.go -out ../blake3_amd64.s
@@ -1116,6 +1142,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: md4
         run: go generate -v -x
@@ -1160,6 +1187,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: go
         run: go generate -v -x ./src/crypto/internal/fips140/bigmod/_asm
@@ -1204,6 +1232,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: go
         run: go generate -v -x ./src/crypto/internal/fips140/edwards25519/field/_asm
@@ -1213,6 +1242,101 @@ jobs:
       - name: Test
         working-directory: go
         run: go test -short crypto/ed25519/...
+  golang-go-src-crypto-internal-fips140-aes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.26.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+      - name: Checkout golang/go
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: golang/go
+          ref: go1.26.5
+          path: go
+          persist-credentials: false
+      - name: Configure Go Toolchain
+        run: |
+          echo "GOROOT=${{ github.workspace }}/go" >> "$GITHUB_ENV"
+          echo "${{ github.workspace }}/go/bin" >> "$GITHUB_PATH"
+      - name: Compile Go Toolchain
+        working-directory: go/src
+        run: ./make.bash
+      - name: Fix Outdated Names in Generator
+        working-directory: go/src/crypto/internal/fips140/aes/_asm/standard
+        run: |
+          sed -i 's#Package("crypto/aes")#Package("crypto/internal/fips140/aes")#' aes_amd64.go
+          sed -i 's#"../../asm_amd64.s"#"../../aes_amd64.s"#' aes_amd64.go
+      - name: Avo Module Replacement
+        working-directory: go/src/crypto/internal/fips140/aes/_asm/standard
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: go
+        run: go generate -v -x ./src/crypto/internal/fips140/aes/_asm/standard
+      - name: Diff
+        working-directory: go
+        run: git diff
+      - name: Test
+        working-directory: go
+        run: go test -short crypto/aes/... crypto/cipher/... crypto/internal/fips140/aes/...
+  golang-go-src-crypto-internal-fips140-nistec:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.26.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+      - name: Checkout golang/go
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: golang/go
+          ref: go1.26.5
+          path: go
+          persist-credentials: false
+      - name: Configure Go Toolchain
+        run: |
+          echo "GOROOT=${{ github.workspace }}/go" >> "$GITHUB_ENV"
+          echo "${{ github.workspace }}/go/bin" >> "$GITHUB_PATH"
+      - name: Compile Go Toolchain
+        working-directory: go/src
+        run: ./make.bash
+      - name: Avo Module Replacement
+        working-directory: go/src/crypto/internal/fips140/nistec/_asm
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: go
+        run: go generate -v -x ./src/crypto/internal/fips140/nistec/_asm
+      - name: Diff
+        working-directory: go
+        run: git diff
+      - name: Test
+        working-directory: go
+        run: go test -short crypto/internal/fips140/nistec/... crypto/internal/fips140test/... crypto/ecdsa/... crypto/ecdh/... crypto/elliptic/...
   cloudflare-circl-sign-dilithium:
     runs-on: ubuntu-latest
     steps:
@@ -1241,6 +1365,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: circl/sign/dilithium/internal/common/asm
         run: go generate -v -x
@@ -1278,6 +1403,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: circl/pke/kyber/internal/common/asm
         run: go generate -v -x
@@ -1315,6 +1441,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: circl/simd/keccakf1600/internal/asm
         run: go generate -v -x
@@ -1357,6 +1484,7 @@ jobs:
           go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
           go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
           go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
       - name: Generate
         working-directory: gopkg/util/xxhash3/internal/avo
         run: |
@@ -1368,3 +1496,155 @@ jobs:
       - name: Test
         working-directory: gopkg/util/xxhash3
         run: go test ./...
+  minio-minlz:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.26.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+      - name: Checkout minio/minlz
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: minio/minlz
+          ref: v1.3.3
+          path: minlz
+          persist-credentials: false
+      - name: Avo Module Replacement
+        working-directory: minlz/_generate
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: minlz/_generate
+        run: go generate -v -x ./...
+      - name: Diff
+        working-directory: minlz
+        run: git diff
+      - name: Test
+        working-directory: minlz
+        run: go test -short ./...
+  minio-minlz-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.26.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+      - name: Checkout minio/minlz
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: minio/minlz
+          ref: v1.3.3
+          path: minlz
+          persist-credentials: false
+      - name: Avo Module Replacement
+        working-directory: minlz/_generate
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: minlz/_generate
+        run: go generate -v -x ./...
+      - name: Diff
+        working-directory: minlz
+        run: git diff
+      - name: Test
+        working-directory: minlz
+        run: go test -short ./...
+  pierrec-lz4-internal-lz4block:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.26.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+      - name: Checkout pierrec/lz4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pierrec/lz4
+          ref: 141af19f8ff369ff50de6cd8596dd25687967190
+          path: lz4
+          persist-credentials: false
+      - name: Avo Module Replacement
+        working-directory: lz4/internal/lz4block/_gen
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: lz4
+        run: go generate -v -x ./internal/lz4block
+      - name: Diff
+        working-directory: lz4
+        run: git diff
+      - name: Test
+        working-directory: lz4
+        run: go test -short ./...
+  pierrec-lz4-internal-lz4block-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.26.x
+          check-latest: true
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: avo
+          persist-credentials: false
+      - name: Checkout pierrec/lz4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pierrec/lz4
+          ref: 141af19f8ff369ff50de6cd8596dd25687967190
+          path: lz4
+          persist-credentials: false
+      - name: Avo Module Replacement
+        working-directory: lz4/internal/lz4block/_gen
+        run: |
+          grep -rlF --include='*.go' 'github.com/mmcloughlin/avo' . | xargs -r sed -i 's#github.com/mmcloughlin/avo#github.com/honeycombio/avo#g'
+          go mod edit -modfile=go.mod -droprequire=github.com/mmcloughlin/avo
+          go mod edit -modfile=go.mod -require=github.com/honeycombio/avo@v0.0.0-00010101000000-000000000000
+          go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo
+          go mod tidy -modfile=go.mod
+          if grep -F 'github.com/mmcloughlin/avo ' go.mod; then exit 1; fi
+      - name: Generate
+        working-directory: lz4
+        run: go generate -v -x ./internal/lz4block
+      - name: Diff
+        working-directory: lz4
+        run: git diff
+      - name: Test
+        working-directory: lz4
+        run: go test -short ./...

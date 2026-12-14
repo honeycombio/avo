@@ -233,7 +233,7 @@
                 "stars": 5624
             },
             "default_branch": "master",
-            "version": "v1.20.0",
+            "version": "b2f84ef9461aa8e944dfe8c6a9d6494a419de451",
             "packages": [
                 {
                     "pkg": "huff0",
@@ -898,6 +898,72 @@
                             ]
                         }
                     ]
+                },
+                {
+                    "pkg": "src/crypto/internal/fips140/aes",
+                    "module": "src/crypto/internal/fips140/aes/_asm/standard/go.mod",
+                    "root": ".",
+                    "toolchain": ".",
+                    "setup": [
+                        {
+                            "name": "Compile Go Toolchain",
+                            "dir": "src",
+                            "commands": [
+                                "./make.bash"
+                            ]
+                        },
+                        {
+                            "name": "Fix Outdated Names in Generator",
+                            "dir": "src/crypto/internal/fips140/aes/_asm/standard",
+                            "commands": [
+                                "sed -i 's#Package(\"crypto/aes\")#Package(\"crypto/internal/fips140/aes\")#' aes_amd64.go",
+                                "sed -i 's#\"../../asm_amd64.s\"#\"../../aes_amd64.s\"#' aes_amd64.go"
+                            ]
+                        }
+                    ],
+                    "generate": [
+                        {
+                            "commands": [
+                                "go generate -v -x ./src/crypto/internal/fips140/aes/_asm/standard"
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test -short crypto/aes/... crypto/cipher/... crypto/internal/fips140/aes/..."
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "pkg": "src/crypto/internal/fips140/nistec",
+                    "module": "src/crypto/internal/fips140/nistec/_asm/go.mod",
+                    "root": ".",
+                    "toolchain": ".",
+                    "setup": [
+                        {
+                            "name": "Compile Go Toolchain",
+                            "dir": "src",
+                            "commands": [
+                                "./make.bash"
+                            ]
+                        }
+                    ],
+                    "generate": [
+                        {
+                            "commands": [
+                                "go generate -v -x ./src/crypto/internal/fips140/nistec/_asm"
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test -short crypto/internal/fips140/nistec/... crypto/internal/fips140test/... crypto/ecdsa/... crypto/ecdh/... crypto/elliptic/..."
+                            ]
+                        }
+                    ]
                 }
             ]
         },
@@ -983,6 +1049,112 @@
                             "commands": [
                                 "go run . -avx2 -out ../../avx2_amd64.s",
                                 "go run . -sse2 -out ../../sse2_amd64.s"
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "repository": {
+                "owner": "minio",
+                "name": "minlz"
+            },
+            "metadata": {
+                "description": "MinLZ is a LZ77 compressor, focused on realtime data compression",
+                "stars": 197
+            },
+            "default_branch": "main",
+            "version": "v1.3.3",
+            "packages": [
+                {
+                    "module": "_generate/go.mod",
+                    "generate": [
+                        {
+                            "dir": "_generate",
+                            "commands": [
+                                "go generate -v -x ./..."
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test -short ./..."
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "label": "arm64",
+                    "runs_on": "ubuntu-24.04-arm",
+                    "module": "_generate/go.mod",
+                    "generate": [
+                        {
+                            "dir": "_generate",
+                            "commands": [
+                                "go generate -v -x ./..."
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test -short ./..."
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "repository": {
+                "owner": "pierrec",
+                "name": "lz4"
+            },
+            "metadata": {
+                "description": "LZ4 compression and decompression in pure Go",
+                "stars": 978
+            },
+            "default_branch": "v4",
+            "version": "141af19f8ff369ff50de6cd8596dd25687967190",
+            "packages": [
+                {
+                    "pkg": "internal/lz4block",
+                    "module": "internal/lz4block/_gen/go.mod",
+                    "root": ".",
+                    "generate": [
+                        {
+                            "commands": [
+                                "go generate -v -x ./internal/lz4block"
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test -short ./..."
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "pkg": "internal/lz4block",
+                    "label": "arm64",
+                    "runs_on": "ubuntu-24.04-arm",
+                    "module": "internal/lz4block/_gen/go.mod",
+                    "root": ".",
+                    "generate": [
+                        {
+                            "commands": [
+                                "go generate -v -x ./internal/lz4block"
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test -short ./..."
                             ]
                         }
                     ]
