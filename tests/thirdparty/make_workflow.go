@@ -91,6 +91,8 @@ func GenerateWorkflow(s *thirdparty.Suite) ([]byte, error) {
 		g.Indent()
 
 		g.Linef("runs-on: %s", t.Package.RunsOnOrDefault())
+		g.Linef("outputs:")
+		g.Linef("  changes: ${{ steps.compare.outputs.changes }}")
 		if t.Project.Skip() {
 			g.Linef("if: false # skip: %s", t.Project.Reason())
 		}
@@ -111,6 +113,7 @@ func GenerateWorkflow(s *thirdparty.Suite) ([]byte, error) {
 		g.Linef("  with:")
 		g.Linef("    path: %s", avodir)
 		g.Linef("    persist-credentials: false")
+		g.Linef("    fetch-depth: 2 # base.sh needs the parent of a merge commit")
 
 		// Checkout the third-party package.
 		pkgdir := t.Project.Repository.Name
@@ -125,6 +128,7 @@ func GenerateWorkflow(s *thirdparty.Suite) ([]byte, error) {
 		// Build steps.
 		c := &thirdparty.Context{
 			AvoDirectory:        path.Join("${{ github.workspace }}", avodir),
+			BaseDirectory:       path.Join("${{ github.workspace }}", avodir+"-base"),
 			RepositoryDirectory: path.Join("${{ github.workspace }}", pkgdir),
 		}
 
@@ -138,21 +142,67 @@ func GenerateWorkflow(s *thirdparty.Suite) ([]byte, error) {
 
 		for _, step := range t.Package.Steps(c) {
 			g.Linef("- name: %s", step.Name)
-			g.Linef("  working-directory: %s", path.Join(pkgdir, step.WorkingDirectory))
-			if len(step.Commands) == 1 {
-				g.Linef("  run: %s", step.Commands[0])
-			} else {
-				g.Linef("  run: |")
-				for _, cmd := range step.Commands {
-					g.Linef("    %s", cmd)
-				}
+			if step.Name == thirdparty.DiffStepName {
+				g.Linef("  id: generated")
 			}
+			writeCommands(g, pkgdir, step)
 		}
+
+		// Compare with the base version, also if the tests failed, since the
+		// difference may tell why. It must not fail the job.
+		compare := t.Package.CompareStep(c, t.ID())
+		compare.Commands = append([]string{
+			"(cd " + c.AvoDirectory + " && tests/thirdparty/base.sh " + c.BaseDirectory + ")",
+		}, compare.Commands...)
+		g.Linef("- name: %s", compare.Name)
+		g.Linef("  id: compare")
+		g.Linef("  if: ${{ !cancelled() && steps.generated.outcome == 'success' }}")
+		g.Linef("  continue-on-error: true")
+		writeCommands(g, pkgdir, compare)
 
 		g.Dedent()
 		g.Dedent()
 	}
+
+	writeChangesJob(g, s.Projects.Tests())
 	g.Dedent()
 
 	return g.Result()
+}
+
+// writeCommands writes the directory and the commands of a workflow step.
+func writeCommands(g *prnt.Generator, pkgdir string, step *thirdparty.Step) {
+	g.Linef("  working-directory: %s", path.Join(pkgdir, step.WorkingDirectory))
+	if len(step.Commands) == 1 {
+		g.Linef("  run: %s", step.Commands[0])
+		return
+	}
+	g.Linef("  run: |")
+	for _, cmd := range step.Commands {
+		g.Linef("    %s", cmd)
+	}
+}
+
+// writeChangesJob writes the job that lists the changes to the generated code of
+// all test cases.
+func writeChangesJob(g *prnt.Generator, tests []*thirdparty.Test) {
+	g.Linef("changes:")
+	g.Indent()
+	g.Linef("runs-on: ubuntu-latest")
+	g.Linef("if: ${{ !cancelled() }}")
+	g.Linef("needs:")
+	for _, t := range tests {
+		g.Linef("  - %s", t.ID())
+	}
+	g.Linef("steps:")
+	g.Linef("  - name: Checkout avo")
+	g.Linef("    uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1")
+	g.Linef("    with:")
+	g.Linef("      persist-credentials: false")
+	g.Linef("  - name: List Changes to Generated Code")
+	g.Linef("    shell: bash # fails if any command of a pipeline fails")
+	g.Linef("    env:")
+	g.Linef("      NEEDS: ${{ toJSON(needs) }}")
+	g.Linef(`    run: tests/thirdparty/changes.sh <<<"$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"`)
+	g.Dedent()
 }

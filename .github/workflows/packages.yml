@@ -11,6 +11,8 @@ on:
 jobs:
   zeebo-xxh3:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -22,6 +24,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout zeebo/xxh3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,13 +47,29 @@ jobs:
           go run . -avx -out ../accum_vector_avx_amd64.s
           go run . -sse -out ../accum_vector_sse_amd64.s
       - name: Diff
+        id: generated
         working-directory: xxh3
         run: git diff
       - name: Test
         working-directory: xxh3
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: xxh3
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd avo && go mod tidy -modfile=go.mod)
+          (cd avo && go run . -avx -out ../accum_vector_avx_amd64.s)
+          (cd avo && go run . -sse -out ../accum_vector_sse_amd64.s)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh zeebo-xxh3
   dgryski-go-sip13:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -62,6 +81,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout dgryski/go-sip13
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,13 +113,30 @@ jobs:
           go mod edit -modfile=go.mod -replace=github.com/dgryski/go-sip13=../
           go run . -out ../sip13_amd64.s
       - name: Diff
+        id: generated
         working-directory: go-sip13
         run: git diff
       - name: Test
         working-directory: go-sip13
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: go-sip13
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd _avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd _avo && go mod tidy -modfile=go.mod)
+          (cd _avo && go mod edit -modfile=go.mod -require=github.com/dgryski/go-sip13@v0.0.0-00010101000000-000000000000)
+          (cd _avo && go mod edit -modfile=go.mod -replace=github.com/dgryski/go-sip13=../)
+          (cd _avo && go run . -out ../sip13_amd64.s)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh dgryski-go-sip13
   phoreproject-bls:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -111,6 +148,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout phoreproject/bls
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -143,13 +181,31 @@ jobs:
           go mod download
           go run . -out ../primitivefuncs_amd64.s
       - name: Diff
+        id: generated
         working-directory: bls
         run: git diff
       - name: Test
         working-directory: bls
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: bls
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd asm && go mod tidy -modfile=go.mod)
+          (cd asm && go mod edit -modfile=go.mod -require=github.com/phoreproject/bls@v0.0.0-00010101000000-000000000000)
+          (cd asm && go mod edit -modfile=go.mod -replace=github.com/phoreproject/bls=../)
+          (cd asm && go mod download)
+          (cd asm && go run . -out ../primitivefuncs_amd64.s)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh phoreproject-bls
   minio-md5-simd:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -161,6 +217,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout minio/md5-simd
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -181,13 +238,28 @@ jobs:
         working-directory: md5-simd/_gen
         run: go run gen.go -out ../md5block_amd64.s -stubs ../md5block_amd64.go -pkg md5simd
       - name: Diff
+        id: generated
         working-directory: md5-simd
         run: git diff
       - name: Test
         working-directory: md5-simd
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: md5-simd
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd _gen && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd _gen && go mod tidy -modfile=go.mod)
+          (cd _gen && go run gen.go -out ../md5block_amd64.s -stubs ../md5block_amd64.go -pkg md5simd)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh minio-md5-simd
   zeebo-blake3:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -199,6 +271,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout zeebo/blake3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -221,13 +294,29 @@ jobs:
           go run ./avx2 -out ../avx2/impl.s
           go run ./sse41 -out ../sse41/impl.s
       - name: Diff
+        id: generated
         working-directory: blake3
         run: git diff
       - name: Test
         working-directory: blake3
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: blake3
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd avo && go mod tidy -modfile=go.mod)
+          (cd avo && go run ./avx2 -out ../avx2/impl.s)
+          (cd avo && go run ./sse41 -out ../sse41/impl.s)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh zeebo-blake3
   klauspost-reedsolomon:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -239,6 +328,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout klauspost/reedsolomon
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -259,13 +349,28 @@ jobs:
         working-directory: reedsolomon/_gen
         run: go run gen.go -out ../galois_gen_amd64.s -stubs ../galois_gen_amd64.go -pkg reedsolomon
       - name: Diff
+        id: generated
         working-directory: reedsolomon
         run: git diff
       - name: Test
         working-directory: reedsolomon
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: reedsolomon
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd _gen && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd _gen && go mod tidy -modfile=go.mod)
+          (cd _gen && go run gen.go -out ../galois_gen_amd64.s -stubs ../galois_gen_amd64.go -pkg reedsolomon)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh klauspost-reedsolomon
   orisano-wyhash:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -277,6 +382,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout orisano/wyhash
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -300,13 +406,28 @@ jobs:
         working-directory: wyhash/avo
         run: go run gen.go -out ../blocks_amd64.s -stubs ../blocks_amd64.go -pkg wyhash
       - name: Diff
+        id: generated
         working-directory: wyhash
         run: git diff
       - name: Test
         working-directory: wyhash
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: wyhash
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd avo && go mod tidy -modfile=go.mod)
+          (cd avo && go run gen.go -out ../blocks_amd64.s -stubs ../blocks_amd64.go -pkg wyhash)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh orisano-wyhash
   klauspost-compress-huff0:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -318,6 +439,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout klauspost/compress
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -338,13 +460,28 @@ jobs:
         working-directory: compress/huff0/_generate
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: compress/huff0
         run: git diff
       - name: Test
         working-directory: compress/huff0
         run: go test -short
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: compress
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd huff0/_generate && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd huff0/_generate && go mod tidy -modfile=go.mod)
+          (cd huff0/_generate && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh klauspost-compress-huff0
   klauspost-compress-huff0-arm64:
     runs-on: ubuntu-24.04-arm
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -356,6 +493,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout klauspost/compress
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -376,13 +514,28 @@ jobs:
         working-directory: compress/huff0/_generate
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: compress/huff0
         run: git diff
       - name: Test
         working-directory: compress/huff0
         run: go test -short
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: compress
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd huff0/_generate && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd huff0/_generate && go mod tidy -modfile=go.mod)
+          (cd huff0/_generate && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh klauspost-compress-huff0-arm64
   klauspost-compress-s2:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -394,6 +547,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout klauspost/compress
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -414,13 +568,28 @@ jobs:
         working-directory: compress/s2/_generate
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: compress/s2
         run: git diff
       - name: Test
         working-directory: compress/s2
         run: go test -short
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: compress
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd s2/_generate && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd s2/_generate && go mod tidy -modfile=go.mod)
+          (cd s2/_generate && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh klauspost-compress-s2
   klauspost-compress-s2-arm64:
     runs-on: ubuntu-24.04-arm
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -432,6 +601,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout klauspost/compress
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -452,13 +622,28 @@ jobs:
         working-directory: compress/s2/_generate
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: compress/s2
         run: git diff
       - name: Test
         working-directory: compress/s2
         run: go test -short
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: compress
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd s2/_generate && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd s2/_generate && go mod tidy -modfile=go.mod)
+          (cd s2/_generate && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh klauspost-compress-s2-arm64
   klauspost-compress-zstd:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -470,6 +655,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout klauspost/compress
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -490,13 +676,28 @@ jobs:
         working-directory: compress/zstd/_generate
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: compress/zstd
         run: git diff
       - name: Test
         working-directory: compress/zstd
         run: go test -short
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: compress
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd zstd/_generate && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd zstd/_generate && go mod tidy -modfile=go.mod)
+          (cd zstd/_generate && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh klauspost-compress-zstd
   klauspost-compress-zstd-arm64:
     runs-on: ubuntu-24.04-arm
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -508,6 +709,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout klauspost/compress
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -528,13 +730,28 @@ jobs:
         working-directory: compress/zstd/_generate
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: compress/zstd
         run: git diff
       - name: Test
         working-directory: compress/zstd
         run: go test -short
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: compress
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd zstd/_generate && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd zstd/_generate && go mod tidy -modfile=go.mod)
+          (cd zstd/_generate && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh klauspost-compress-zstd-arm64
   dgryski-go-bloomindex:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -546,6 +763,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout dgryski/go-bloomindex
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -581,13 +799,28 @@ jobs:
         working-directory: go-bloomindex/avo
         run: go run asm.go -out ../query_amd64.s
       - name: Diff
+        id: generated
         working-directory: go-bloomindex
         run: git diff
       - name: Test
         working-directory: go-bloomindex
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: go-bloomindex
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd avo && go mod tidy -modfile=go.mod)
+          (cd avo && go run asm.go -out ../query_amd64.s)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh dgryski-go-bloomindex
   dgryski-go-marvin32:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -599,6 +832,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout dgryski/go-marvin32
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -635,13 +869,30 @@ jobs:
           go mod edit -modfile=go.mod -replace=github.com/dgryski/go-marvin32=../
           go run asm.go -out ../marvin_amd64.s
       - name: Diff
+        id: generated
         working-directory: go-marvin32
         run: git diff
       - name: Test
         working-directory: go-marvin32
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: go-marvin32
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd avo && go mod tidy -modfile=go.mod)
+          (cd avo && go mod edit -modfile=go.mod -require=github.com/dgryski/go-marvin32@v0.0.0-00010101000000-000000000000)
+          (cd avo && go mod edit -modfile=go.mod -replace=github.com/dgryski/go-marvin32=../)
+          (cd avo && go run asm.go -out ../marvin_amd64.s)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh dgryski-go-marvin32
   dgryski-go-speck:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -653,6 +904,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout dgryski/go-speck
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -691,13 +943,30 @@ jobs:
           go mod edit -modfile=go.mod -replace=github.com/dgryski/go-speck=../
           go run asm.go -out ../speck_amd64.s
       - name: Diff
+        id: generated
         working-directory: go-speck
         run: git diff
       - name: Test
         working-directory: go-speck
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: go-speck
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd avo && go mod tidy -modfile=go.mod)
+          (cd avo && go mod edit -modfile=go.mod -require=github.com/dgryski/go-speck@v0.0.0-00010101000000-000000000000)
+          (cd avo && go mod edit -modfile=go.mod -replace=github.com/dgryski/go-speck=../)
+          (cd avo && go run asm.go -out ../speck_amd64.s)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh dgryski-go-speck
   dgryski-go-chaskey:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -709,6 +978,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout dgryski/go-chaskey
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -747,13 +1017,30 @@ jobs:
           go mod edit -modfile=go.mod -replace=github.com/dgryski/go-chaskey=../
           go run asm.go -out ../core_amd64.s
       - name: Diff
+        id: generated
         working-directory: go-chaskey
         run: git diff
       - name: Test
         working-directory: go-chaskey
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: go-chaskey
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd avo && go mod tidy -modfile=go.mod)
+          (cd avo && go mod edit -modfile=go.mod -require=github.com/dgryski/go-chaskey@v0.0.0-00010101000000-000000000000)
+          (cd avo && go mod edit -modfile=go.mod -replace=github.com/dgryski/go-chaskey=../)
+          (cd avo && go run asm.go -out ../core_amd64.s)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh dgryski-go-chaskey
   lukechampine-us-merkle-blake2b:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -765,6 +1052,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout lukechampine/us
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -795,13 +1083,28 @@ jobs:
         working-directory: us/merkle/blake2b/avo
         run: go run gen.go -out ../blake2b_amd64.s
       - name: Diff
+        id: generated
         working-directory: us/merkle/blake2b
         run: git diff
       - name: Test
         working-directory: us/merkle/blake2b
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: us
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd merkle/blake2b/avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd merkle/blake2b/avo && go mod tidy -modfile=go.mod)
+          (cd merkle/blake2b/avo && go run gen.go -out ../blake2b_amd64.s)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh lukechampine-us-merkle-blake2b
   segmentio-asm:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -813,6 +1116,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout segmentio/asm
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -833,13 +1137,28 @@ jobs:
         working-directory: asm
         run: make --always-make build
       - name: Diff
+        id: generated
         working-directory: asm
         run: git diff
       - name: Test
         working-directory: asm
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: asm
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd build && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd build && go mod tidy -modfile=go.mod)
+          make --always-make build
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh segmentio-asm
   ericlagergren-lwcrypto-ascon:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -851,6 +1170,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout ericlagergren/lwcrypto
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -873,13 +1193,29 @@ jobs:
           go mod edit -require=github.com/ericlagergren/lwcrypto@v0.0.0-00010101000000-000000000000
           go generate -v -x
       - name: Diff
+        id: generated
         working-directory: lwcrypto/ascon
         run: git diff
       - name: Test
         working-directory: lwcrypto/ascon
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: lwcrypto
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd ascon/asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd ascon/asm && go mod tidy -modfile=go.mod)
+          (cd ascon/asm && go mod edit -require=github.com/ericlagergren/lwcrypto@v0.0.0-00010101000000-000000000000)
+          (cd ascon/asm && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh ericlagergren-lwcrypto-ascon
   ericlagergren-lwcrypto-grain:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -891,6 +1227,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout ericlagergren/lwcrypto
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -913,13 +1250,29 @@ jobs:
           go mod edit -require=github.com/ericlagergren/lwcrypto@v0.0.0-00010101000000-000000000000
           go generate -v -x
       - name: Diff
+        id: generated
         working-directory: lwcrypto/grain
         run: git diff
       - name: Test
         working-directory: lwcrypto/grain
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: lwcrypto
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd grain/asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd grain/asm && go mod tidy -modfile=go.mod)
+          (cd grain/asm && go mod edit -require=github.com/ericlagergren/lwcrypto@v0.0.0-00010101000000-000000000000)
+          (cd grain/asm && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh ericlagergren-lwcrypto-grain
   oasisprotocol-curve25519-voi:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -931,6 +1284,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout oasisprotocol/curve25519-voi
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -951,13 +1305,28 @@ jobs:
         working-directory: curve25519-voi/internal/asm/amd64
         run: bash -ex gen.sh
       - name: Diff
+        id: generated
         working-directory: curve25519-voi
         run: git diff
       - name: Test
         working-directory: curve25519-voi
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: curve25519-voi
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd internal/asm/amd64 && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd internal/asm/amd64 && go mod tidy -modfile=go.mod)
+          (cd internal/asm/amd64 && bash -ex gen.sh)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh oasisprotocol-curve25519-voi
   oasisprotocol-deoxysii:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -969,6 +1338,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout oasisprotocol/deoxysii
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -989,13 +1359,28 @@ jobs:
         working-directory: deoxysii/internal/hardware/asm
         run: bash -ex gen.sh
       - name: Diff
+        id: generated
         working-directory: deoxysii
         run: git diff
       - name: Test
         working-directory: deoxysii
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: deoxysii
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd internal/hardware/asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd internal/hardware/asm && go mod tidy -modfile=go.mod)
+          (cd internal/hardware/asm && bash -ex gen.sh)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh oasisprotocol-deoxysii
   golang-crypto-curve25519:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1007,6 +1392,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout golang/crypto
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1027,13 +1413,28 @@ jobs:
         working-directory: crypto/curve25519/internal/field/_asm
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: crypto/curve25519
         run: git diff
       - name: Test
         working-directory: crypto/curve25519
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: crypto
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd curve25519/internal/field/_asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd curve25519/internal/field/_asm && go mod tidy -modfile=go.mod)
+          (cd curve25519/internal/field/_asm && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-crypto-curve25519
   FiloSottile-edwards25519:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1045,6 +1446,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout FiloSottile/edwards25519
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1065,13 +1467,28 @@ jobs:
         working-directory: edwards25519/field/_asm
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: edwards25519
         run: git diff
       - name: Test
         working-directory: edwards25519
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: edwards25519
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd field/_asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd field/_asm && go mod tidy -modfile=go.mod)
+          (cd field/_asm && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh FiloSottile-edwards25519
   lukechampine-blake3:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1083,6 +1500,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout lukechampine/blake3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1108,13 +1526,28 @@ jobs:
         working-directory: blake3/avo
         run: go run gen.go -out ../blake3_amd64.s
       - name: Diff
+        id: generated
         working-directory: blake3
         run: git diff
       - name: Test
         working-directory: blake3
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: blake3
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd avo && go mod tidy -modfile=go.mod)
+          (cd avo && go run gen.go -out ../blake3_amd64.s)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh lukechampine-blake3
   mmcloughlin-md4:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1126,6 +1559,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout mmcloughlin/md4
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1146,13 +1580,28 @@ jobs:
         working-directory: md4
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: md4
         run: git diff
       - name: Test
         working-directory: md4
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: md4
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd asm && go mod tidy -modfile=go.mod)
+          go generate -v -x
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh mmcloughlin-md4
   golang-go-src-crypto-internal-fips140-bigmod:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1164,6 +1613,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout golang/go
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1191,13 +1641,28 @@ jobs:
         working-directory: go
         run: go generate -v -x ./src/crypto/internal/fips140/bigmod/_asm
       - name: Diff
+        id: generated
         working-directory: go
         run: git diff
       - name: Test
         working-directory: go
         run: go test -short crypto/...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: go
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd src/crypto/internal/fips140/bigmod/_asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd src/crypto/internal/fips140/bigmod/_asm && go mod tidy -modfile=go.mod)
+          go generate -v -x ./src/crypto/internal/fips140/bigmod/_asm
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-go-src-crypto-internal-fips140-bigmod
   golang-go-src-crypto-internal-fips140-edwards25519:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1209,6 +1674,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout golang/go
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1236,13 +1702,28 @@ jobs:
         working-directory: go
         run: go generate -v -x ./src/crypto/internal/fips140/edwards25519/field/_asm
       - name: Diff
+        id: generated
         working-directory: go
         run: git diff
       - name: Test
         working-directory: go
         run: go test -short crypto/ed25519/...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: go
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd src/crypto/internal/fips140/edwards25519/field/_asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd src/crypto/internal/fips140/edwards25519/field/_asm && go mod tidy -modfile=go.mod)
+          go generate -v -x ./src/crypto/internal/fips140/edwards25519/field/_asm
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-go-src-crypto-internal-fips140-edwards25519
   golang-go-src-crypto-internal-fips140-aes:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1254,6 +1735,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout golang/go
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1286,13 +1768,28 @@ jobs:
         working-directory: go
         run: go generate -v -x ./src/crypto/internal/fips140/aes/_asm/standard
       - name: Diff
+        id: generated
         working-directory: go
         run: git diff
       - name: Test
         working-directory: go
         run: go test -short crypto/aes/... crypto/cipher/... crypto/internal/fips140/aes/...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: go
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd src/crypto/internal/fips140/aes/_asm/standard && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd src/crypto/internal/fips140/aes/_asm/standard && go mod tidy -modfile=go.mod)
+          go generate -v -x ./src/crypto/internal/fips140/aes/_asm/standard
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-go-src-crypto-internal-fips140-aes
   golang-go-src-crypto-internal-fips140-nistec:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1304,6 +1801,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout golang/go
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1331,13 +1829,28 @@ jobs:
         working-directory: go
         run: go generate -v -x ./src/crypto/internal/fips140/nistec/_asm
       - name: Diff
+        id: generated
         working-directory: go
         run: git diff
       - name: Test
         working-directory: go
         run: go test -short crypto/internal/fips140/nistec/... crypto/internal/fips140test/... crypto/ecdsa/... crypto/ecdh/... crypto/elliptic/...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: go
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd src/crypto/internal/fips140/nistec/_asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd src/crypto/internal/fips140/nistec/_asm && go mod tidy -modfile=go.mod)
+          go generate -v -x ./src/crypto/internal/fips140/nistec/_asm
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh golang-go-src-crypto-internal-fips140-nistec
   cloudflare-circl-sign-dilithium:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1349,6 +1862,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout cloudflare/circl
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1369,13 +1883,28 @@ jobs:
         working-directory: circl/sign/dilithium/internal/common/asm
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: circl/sign/dilithium
         run: git diff
       - name: Test
         working-directory: circl/sign/dilithium
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: circl
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd sign/dilithium/internal/common/asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd sign/dilithium/internal/common/asm && go mod tidy -modfile=go.mod)
+          (cd sign/dilithium/internal/common/asm && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh cloudflare-circl-sign-dilithium
   cloudflare-circl-pke-kyber:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1387,6 +1916,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout cloudflare/circl
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1407,13 +1937,28 @@ jobs:
         working-directory: circl/pke/kyber/internal/common/asm
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: circl/pke/kyber
         run: git diff
       - name: Test
         working-directory: circl/pke/kyber
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: circl
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd pke/kyber/internal/common/asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd pke/kyber/internal/common/asm && go mod tidy -modfile=go.mod)
+          (cd pke/kyber/internal/common/asm && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh cloudflare-circl-pke-kyber
   cloudflare-circl-simd-keccakf1600:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1425,6 +1970,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout cloudflare/circl
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1445,13 +1991,28 @@ jobs:
         working-directory: circl/simd/keccakf1600/internal/asm
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: circl/simd/keccakf1600
         run: git diff
       - name: Test
         working-directory: circl/simd/keccakf1600
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: circl
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd simd/keccakf1600/internal/asm && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd simd/keccakf1600/internal/asm && go mod tidy -modfile=go.mod)
+          (cd simd/keccakf1600/internal/asm && go generate -v -x)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh cloudflare-circl-simd-keccakf1600
   bytedance-gopkg-util-xxhash3:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1463,6 +2024,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout bytedance/gopkg
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1490,13 +2052,29 @@ jobs:
           go run . -avx2 -out ../../avx2_amd64.s
           go run . -sse2 -out ../../sse2_amd64.s
       - name: Diff
+        id: generated
         working-directory: gopkg/util/xxhash3
         run: git diff
       - name: Test
         working-directory: gopkg/util/xxhash3
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: gopkg
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd util/xxhash3/internal/avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd util/xxhash3/internal/avo && go mod tidy -modfile=go.mod)
+          (cd util/xxhash3/internal/avo && go run . -avx2 -out ../../avx2_amd64.s)
+          (cd util/xxhash3/internal/avo && go run . -sse2 -out ../../sse2_amd64.s)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh bytedance-gopkg-util-xxhash3
   minio-minlz:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1508,6 +2086,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout minio/minlz
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1528,13 +2107,28 @@ jobs:
         working-directory: minlz/_generate
         run: go generate -v -x ./...
       - name: Diff
+        id: generated
         working-directory: minlz
         run: git diff
       - name: Test
         working-directory: minlz
         run: go test -short ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: minlz
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd _generate && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd _generate && go mod tidy -modfile=go.mod)
+          (cd _generate && go generate -v -x ./...)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh minio-minlz
   minio-minlz-arm64:
     runs-on: ubuntu-24.04-arm
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1546,6 +2140,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout minio/minlz
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1566,13 +2161,28 @@ jobs:
         working-directory: minlz/_generate
         run: go generate -v -x ./...
       - name: Diff
+        id: generated
         working-directory: minlz
         run: git diff
       - name: Test
         working-directory: minlz
         run: go test -short ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: minlz
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd _generate && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd _generate && go mod tidy -modfile=go.mod)
+          (cd _generate && go generate -v -x ./...)
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh minio-minlz-arm64
   pierrec-lz4-internal-lz4block:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1584,6 +2194,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout pierrec/lz4
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1604,13 +2215,28 @@ jobs:
         working-directory: lz4
         run: go generate -v -x ./internal/lz4block
       - name: Diff
+        id: generated
         working-directory: lz4
         run: git diff
       - name: Test
         working-directory: lz4
         run: go test -short ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: lz4
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd internal/lz4block/_gen && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd internal/lz4block/_gen && go mod tidy -modfile=go.mod)
+          go generate -v -x ./internal/lz4block
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh pierrec-lz4-internal-lz4block
   pierrec-lz4-internal-lz4block-arm64:
     runs-on: ubuntu-24.04-arm
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1622,6 +2248,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout pierrec/lz4
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1642,13 +2269,28 @@ jobs:
         working-directory: lz4
         run: go generate -v -x ./internal/lz4block
       - name: Diff
+        id: generated
         working-directory: lz4
         run: git diff
       - name: Test
         working-directory: lz4
         run: go test -short ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: lz4
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd internal/lz4block/_gen && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd internal/lz4block/_gen && go mod tidy -modfile=go.mod)
+          go generate -v -x ./internal/lz4block
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh pierrec-lz4-internal-lz4block-arm64
   dgryski-go-metro:
     runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1660,6 +2302,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout dgryski/go-metro
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1683,13 +2326,28 @@ jobs:
         working-directory: go-metro
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: go-metro
         run: git diff
       - name: Test
         working-directory: go-metro
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: go-metro
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd _avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd _avo && go mod tidy -modfile=go.mod)
+          go generate -v -x
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh dgryski-go-metro
   dgryski-go-metro-arm64:
     runs-on: ubuntu-24.04-arm
+    outputs:
+      changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -1701,6 +2359,7 @@ jobs:
         with:
           path: avo
           persist-credentials: false
+          fetch-depth: 2 # base.sh needs the parent of a merge commit
       - name: Checkout dgryski/go-metro
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1724,8 +2383,76 @@ jobs:
         working-directory: go-metro
         run: go generate -v -x
       - name: Diff
+        id: generated
         working-directory: go-metro
         run: git diff
       - name: Test
         working-directory: go-metro
         run: go test ./...
+      - name: Compare Generated Code
+        id: compare
+        if: ${{ !cancelled() && steps.generated.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: go-metro
+        run: |
+          (cd ${{ github.workspace }}/avo && tests/thirdparty/base.sh ${{ github.workspace }}/avo-base)
+          git add --all
+          (cd _avo && go mod edit -modfile=go.mod -replace=github.com/honeycombio/avo=${{ github.workspace }}/avo-base)
+          (cd _avo && go mod tidy -modfile=go.mod)
+          go generate -v -x
+          ${{ github.workspace }}/avo/tests/thirdparty/compare.sh dgryski-go-metro-arm64
+  changes:
+    runs-on: ubuntu-latest
+    if: ${{ !cancelled() }}
+    needs:
+      - zeebo-xxh3
+      - dgryski-go-sip13
+      - phoreproject-bls
+      - minio-md5-simd
+      - zeebo-blake3
+      - klauspost-reedsolomon
+      - orisano-wyhash
+      - klauspost-compress-huff0
+      - klauspost-compress-huff0-arm64
+      - klauspost-compress-s2
+      - klauspost-compress-s2-arm64
+      - klauspost-compress-zstd
+      - klauspost-compress-zstd-arm64
+      - dgryski-go-bloomindex
+      - dgryski-go-marvin32
+      - dgryski-go-speck
+      - dgryski-go-chaskey
+      - lukechampine-us-merkle-blake2b
+      - segmentio-asm
+      - ericlagergren-lwcrypto-ascon
+      - ericlagergren-lwcrypto-grain
+      - oasisprotocol-curve25519-voi
+      - oasisprotocol-deoxysii
+      - golang-crypto-curve25519
+      - FiloSottile-edwards25519
+      - lukechampine-blake3
+      - mmcloughlin-md4
+      - golang-go-src-crypto-internal-fips140-bigmod
+      - golang-go-src-crypto-internal-fips140-edwards25519
+      - golang-go-src-crypto-internal-fips140-aes
+      - golang-go-src-crypto-internal-fips140-nistec
+      - cloudflare-circl-sign-dilithium
+      - cloudflare-circl-pke-kyber
+      - cloudflare-circl-simd-keccakf1600
+      - bytedance-gopkg-util-xxhash3
+      - minio-minlz
+      - minio-minlz-arm64
+      - pierrec-lz4-internal-lz4block
+      - pierrec-lz4-internal-lz4block-arm64
+      - dgryski-go-metro
+      - dgryski-go-metro-arm64
+    steps:
+      - name: Checkout avo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: List Changes to Generated Code
+        shell: bash # fails if any command of a pipeline fails
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: tests/thirdparty/changes.sh <<<"$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
