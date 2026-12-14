@@ -76,6 +76,45 @@ func main() {
 	Load(Param("p"), reg.RDI)
 	JMP(LabelRef("storeResult<>(SB)"))
 
+	TEXT("AddNext", 0, "func(x *[13]uint64, clear bool)")
+	Doc("AddNext adds to each of x the next, and to the last the first. If clear is set, it sets the first to zero before. It calls goCollect in between.",
+		"It needs all registers but BP and SP, including those that it sets on one path only.")
+	NoLocalPointers()
+	NoRegisterArguments()
+	sums := AllocLocal(13 * 8)
+	clear := Load(Param("clear"), GP8())
+	TESTB(clear, clear)
+	JEQ(LabelRef("add"))
+	Load(Param("x"), reg.RDI)
+	XORL(reg.ESI, reg.ESI)
+	MOVQ(reg.RSI, Mem{Base: reg.RDI})
+	Label("add")
+	p = Load(Param("x"), GP64())
+	var v [13]Op
+	for i := range v {
+		r := GP64()
+		MOVQ(Mem{Base: p, Disp: 8 * i}, r)
+		v[i] = r
+	}
+	first := GP64()
+	MOVQ(v[0], first)
+	for i := range v {
+		if i+1 < len(v) {
+			ADDQ(v[i+1], v[i])
+		} else {
+			ADDQ(first, v[i])
+		}
+		MOVQ(v[i], sums.Offset(8*i))
+	}
+	CALL(LabelRef("·goCollect(SB)"))
+	p = Load(Param("x"), GP64())
+	for i := range v {
+		sum := GP64()
+		MOVQ(sums.Offset(8*i), sum)
+		MOVQ(sum, Mem{Base: p, Disp: 8 * i})
+	}
+	RET()
+
 	InternalFunction("storeResult")
 	Attributes(NOSPLIT)
 	Doc("storeResult stores AX at (DI).")

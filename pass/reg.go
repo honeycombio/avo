@@ -273,11 +273,8 @@ func AllocateRegisters(fn *ir.Function) error {
 	for k, a := range as {
 		al, err := a.Allocate()
 		if err != nil {
-			if k == reg.KindGP && slices.ContainsFunc(fn.Instructions(), isCall) {
-				return fmt.Errorf("function %s: %w (BP is not available, as the function uses CALL)", fn.Name, err)
-			}
-			if k == reg.KindVector && !has32VectorRegisters(fn) {
-				return fmt.Errorf("function %s: %w (vector registers 16 to 31 are not available, as the function uses no AVX-512 instructions)", fn.Name, err)
+			if reasons := unavailable(fn, k, passed); len(reasons) > 0 {
+				return fmt.Errorf("function %s: %w (%s)", fn.Name, err, strings.Join(reasons, "; "))
 			}
 			return err
 		}
@@ -287,6 +284,30 @@ func AllocateRegisters(fn *ir.Function) error {
 	}
 
 	return nil
+}
+
+// unavailable returns the reasons why fn may have fewer registers of a kind than the
+// author expects.
+func unavailable(fn *ir.Function, k reg.Kind, passed map[*ir.Instruction]reg.MaskSet) []string {
+	var reasons []string
+	all := reg.NewEmptyMaskSet()
+	for _, s := range passed {
+		all.Update(s.OfKind(k))
+	}
+	if rs := allocatable(all); len(rs) > 0 {
+		reason := "in parts of the function, virtual registers cannot use " + strings.Join(rs, ", ") + ", as another function may read what was written there"
+		if !fn.NoRegisterArguments && slices.ContainsFunc(fn.Instructions(), callsOrJumps) {
+			reason += "; if those it calls have no arguments in registers, use NoRegisterArguments"
+		}
+		reasons = append(reasons, reason)
+	}
+	if k == reg.KindGP && slices.ContainsFunc(fn.Instructions(), isCall) {
+		reasons = append(reasons, "BP is not available, as the function uses CALL")
+	}
+	if k == reg.KindVector && !has32VectorRegisters(fn) {
+		reasons = append(reasons, "vector registers 16 to 31 are not available, as the function uses no AVX-512 instructions")
+	}
+	return reasons
 }
 
 // separateOutputs records that the registers that i writes interfere with the

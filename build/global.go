@@ -242,6 +242,20 @@ func AllocLocal(size int) operand.Mem { return ctx.AllocLocal(size) }
 // does not see those either until the function returns.
 func NoLocalPointers() { ctx.NoLocalPointers() }
 
+// NoRegisterArguments declares that the functions that the currently active one
+// calls or jumps to take no arguments in registers. That is so for Go functions,
+// and for those like runtime·memmove that Go code can call: they follow ABI0, with
+// all arguments on the stack.
+//
+// Without it, avo takes any physical register that was written before a CALL to be
+// an argument, and keeps virtual registers out of it up to the call. That can leave
+// too few of them, even if it was written for another purpose.
+//
+// It is a promise that only the author can make. If it is false, a virtual register
+// may overwrite an argument. It is an error if avo can tell, because a function of
+// the same file reads a register that it has not written to.
+func NoRegisterArguments() { ctx.NoRegisterArguments() }
+
 // Label adds a label to the active function.
 func Label(name string) { ctx.Label(name) }
 

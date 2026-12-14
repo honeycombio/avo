@@ -2,6 +2,16 @@
 
 Releases up to v0.6.0 are those of [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo/releases).
 
+## Unreleased
+
+### Added
+
+* `NoRegisterArguments` declares that the functions that a function calls take no arguments in registers, as is so for Go functions and `runtime·memmove`. Then avo can use all registers but BP up to the call. Without it, a register that was written for another purpose may be an argument, and v0.7.0 failed to allocate registers for some functions that v0.6.0 could.
+
+### Changed
+
+* If there are not enough registers, the error names those that are reserved because they may hold arguments of a `CALL`. Before, it only mentioned BP.
+
 ## v0.7.0 (2026-12-13)
 
 The first release of this soft fork. It adds arm64 output, and fixes bugs that could make generated amd64 code silently wrong or crash.
@@ -18,7 +28,8 @@ The first release of this soft fork. It adds arm64 output, and fixes bugs that c
 * **`MOVD` with 32-bit memory moves 64 bits, as it does in Go.** avo listed it as a 32-bit move. Check your generators for it, and use `MOVL`, which now accepts vector registers. (#28)
 * **Functions without AVX-512 instructions are limited to 16 vector registers.** If more are in use at once, allocation fails. Before, the function got `Y16` and up and crashed on CPUs without AVX-512. (#28)
 * `MOVBQZX` from `AH`, `BH`, `CH` or `DH` is an error, like other instructions that cannot encode these registers. Go's assembler silently used another register. `MOVBLZX` does the same and works. (#29)
-* A function with a `CALL` that sets many physical registers can run out of registers for virtual ones. (#30)
+* A function with a `CALL` that sets many physical registers can run out of registers for virtual ones. It is enough to set one on a path that leads to the call, even if it is not an argument. (#30)
+* If you generated arm64 output with an earlier commit of this soft fork, some instructions now take one or two more on arm64, as they handle all inputs like amd64: `BSFQ` and `BSRQ` with a source of zero, and `BZHIQ` and `BEXTRQ` with a count or start of 64 or more. In a hot loop that has no such inputs, you can write shorter ones with `Target` and `ARM64`. (#9, #25)
 * Instructions with `.Z` and a memory destination, such as `VMOVDQU8_Z(Z0, K1, m)`, are no longer accepted. They do not exist, and crashed with an illegal instruction. (#23)
 * `Doc` adds to the documentation of a function if it is called again, rather than replacing it. (#28)
 

@@ -71,6 +71,25 @@ func TestPassedRegisters(t *testing.T) {
 			use()
 			ctx.RET()
 		}, false},
+		{"DeclaredNoArgument", false, func(ctx *build.Context, use func()) {
+			ctx.NoRegisterArguments()
+			set(ctx)
+			use()
+			call(ctx)
+			ctx.RET()
+		}, true},
+		{"DeclaredNoArgumentOfTailCall", false, func(ctx *build.Context, use func()) {
+			ctx.NoRegisterArguments()
+			set(ctx)
+			use()
+			ctx.JMP(operand.LabelRef("g<>(SB)"))
+		}, true},
+		{"DeclaredNoArgumentButResult", true, func(ctx *build.Context, use func()) {
+			ctx.NoRegisterArguments()
+			set(ctx)
+			use()
+			ctx.RET()
+		}, false},
 		{"NotInternal", false, func(ctx *build.Context, use func()) {
 			set(ctx)
 			use()
@@ -108,5 +127,125 @@ func TestPassedRegisters(t *testing.T) {
 				t.Errorf("AX is shared: %v; expect %v", shared, c.Shared)
 			}
 		})
+	}
+}
+
+// TestNoRegisterArgumentsErrors checks that the declaration is rejected if it is
+// false, as far as avo can tell.
+func TestNoRegisterArgumentsErrors(t *testing.T) {
+	cases := []struct {
+		Name   string
+		Call   func(ctx *build.Context)
+		Callee func(ctx *build.Context)
+		Want   string
+	}{
+		{
+			"Argument",
+			func(ctx *build.Context) { ctx.CALL(operand.LabelRef("g<>(SB)")); ctx.RET() },
+			func(ctx *build.Context) { ctx.ADDQ(reg.RAX, reg.RDX); ctx.MOVQ(reg.RDX, operand.Mem{Base: reg.RSP}) },
+			"function f: NoRegisterArguments: g<>(SB) reads AX, DX, which it has not written to",
+		},
+		{
+			"TailCall",
+			func(ctx *build.Context) { ctx.JMP(operand.LabelRef("g<>(SB)")) },
+			func(ctx *build.Context) { ctx.MOVOU(reg.X3, operand.Mem{Base: reg.RSP}) },
+			"function f: NoRegisterArguments: g<>(SB) reads X3, which it has not written to",
+		},
+		{
+			"Written",
+			func(ctx *build.Context) { ctx.CALL(operand.LabelRef("g<>(SB)")); ctx.RET() },
+			func(ctx *build.Context) { ctx.XORL(reg.EAX, reg.EAX); ctx.ADDQ(reg.RAX, reg.RAX) },
+			"",
+		},
+		{
+			"BasePointer",
+			func(ctx *build.Context) { ctx.CALL(operand.LabelRef("g<>(SB)")); ctx.RET() },
+			func(ctx *build.Context) { ctx.PUSHQ(reg.RBP); ctx.POPQ(reg.RBP) },
+			"",
+		},
+		{
+			"OtherFile",
+			func(ctx *build.Context) { ctx.CALL(operand.LabelRef("runtime·memmove(SB)")); ctx.RET() },
+			func(ctx *build.Context) { ctx.MOVQ(reg.RAX, reg.RDX) },
+			"",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.Name, func(t *testing.T) {
+			ctx := build.NewContext()
+			ctx.Function("f")
+			ctx.NoRegisterArguments()
+			c.Call(ctx)
+			ctx.InternalFunction("g")
+			c.Callee(ctx)
+			ctx.RET()
+			expectCompileError(t, ctx, c.Want)
+		})
+	}
+}
+
+// TestAllocationErrorNamesPassedRegisters checks that the author learns which
+// registers are not available, and what to do about it.
+func TestAllocationErrorNamesPassedRegisters(t *testing.T) {
+	const bp = "BP is not available, as the function uses CALL"
+	reserved := func(rs string) string {
+		return "function f: failed to allocate registers (in parts of the function, virtual registers cannot use " + rs + ", as another function may read what was written there"
+	}
+	const hint = "; if those it calls have no arguments in registers, use NoRegisterArguments"
+	cases := []struct {
+		Name     string
+		Internal bool
+		Declare  bool
+		End      func(ctx *build.Context)
+		Want     string
+	}{
+		{"Call", false, false, func(ctx *build.Context) { ctx.CALL(operand.LabelRef("runtime·memmove(SB)")); ctx.RET() }, reserved("SI, DI") + hint + "; " + bp + ")"},
+		{"TailCall", false, false, func(ctx *build.Context) { ctx.JMP(operand.LabelRef("·g(SB)")) }, reserved("SI, DI") + hint + ")"},
+		{"Result", true, false, func(ctx *build.Context) { ctx.RET() }, reserved("SI, DI") + ")"},
+		{"Declared", false, true, func(ctx *build.Context) { ctx.CALL(operand.LabelRef("runtime·memmove(SB)")); ctx.RET() }, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.Name, func(t *testing.T) {
+			ctx := build.NewContext()
+			if c.Internal {
+				ctx.InternalFunction("f")
+			} else {
+				ctx.Function("f")
+			}
+			if c.Declare {
+				ctx.NoRegisterArguments()
+			}
+			ctx.JNE(operand.LabelRef("use"))
+			ctx.XORQ(reg.RDI, reg.RDI) // not for another function
+			ctx.XORQ(reg.RSI, reg.RSI)
+			ctx.Label("use")
+			var vs []reg.GPVirtual
+			for range 14 {
+				vs = append(vs, ctx.GP64())
+				ctx.MOVQ(operand.U32(1), vs[len(vs)-1])
+			}
+			for _, v := range vs {
+				ctx.MOVQ(v, operand.NewStackAddr(0))
+			}
+			c.End(ctx)
+			expectCompileError(t, ctx, c.Want)
+		})
+	}
+}
+
+// expectCompileError checks the error from compiling a program, or that there is none
+// if it is empty.
+func expectCompileError(t *testing.T, ctx *build.Context, want string) {
+	t.Helper()
+	f, err := ctx.Result()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ""
+	if err := pass.Compile.Execute(f); err != nil {
+		got = err.Error()
+	}
+	if got != want {
+		t.Errorf("got error %q\nexpect %q", got, want)
 	}
 }

@@ -51,6 +51,17 @@ func TestCallInternal(t *testing.T) {
 	}
 }
 
+func TestAddNext(t *testing.T) {
+	for _, first := range []uint64{1, 0} {
+		x := [13]uint64{1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096}
+		AddNext(&x, first == 0)
+		want := [13]uint64{first + 2, 6, 12, 24, 48, 96, 192, 384, 768, 1536, 3072, 6144, 4096 + first}
+		if x != want {
+			t.Errorf("got %d; expect %d", x, want)
+		}
+	}
+}
+
 func TestAddOrTail(t *testing.T) {
 	for how := nothing; how <= grow; how++ {
 		for _, c := range []struct{ x, want uint64 }{{0, 7}, {1, 3}, {50, 101}} {

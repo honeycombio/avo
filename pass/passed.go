@@ -1,6 +1,8 @@
 package pass
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/honeycombio/avo/ir"
@@ -13,6 +15,9 @@ import (
 // wrote to, or that had a value it needed on entry. Only internal functions return
 // anything in registers, as Go expects results in memory.
 //
+// The author can declare that there are no such arguments. That does not cover the
+// results of fn itself.
+//
 // It requires liveness.
 func passRegisters(fn *ir.Function) {
 	is := fn.Instructions()
@@ -24,11 +29,65 @@ func passRegisters(fn *ir.Function) {
 	entry := physical(is[0].LiveIn)
 	for _, i := range is {
 		i.Passed = nil
-		if callsOrJumps(i) || i.IsTerminal && internal {
+		arguments := callsOrJumps(i) && !fn.NoRegisterArguments
+		results := i.IsTerminal && !i.IsTailCall() && internal
+		if arguments || results {
 			i.Passed = physical(i.Defined)
 			i.Passed.Update(entry)
 		}
 	}
+}
+
+// VerifyNoRegisterArguments rejects functions that declare that those they call take
+// no arguments in registers, if one in the same file does.
+//
+// It requires liveness.
+func VerifyNoRegisterArguments(f *ir.File) error {
+	arguments := map[string][]string{}
+	for _, fn := range f.Functions() {
+		if is := fn.Instructions(); len(is) > 0 {
+			arguments[symbolName(fn.Name)] = allocatable(is[0].LiveIn)
+		}
+	}
+	for _, fn := range f.Functions() {
+		if !fn.NoRegisterArguments {
+			continue
+		}
+		for _, i := range fn.Instructions() {
+			if !callsOrJumps(i) {
+				continue
+			}
+			if rs := arguments[callee(i)]; len(rs) > 0 {
+				return fmt.Errorf("function %s: NoRegisterArguments: %s reads %s, which it has not written to", fn.Name, i.Operands[0].Asm(), strings.Join(rs, ", "))
+			}
+		}
+	}
+	return nil
+}
+
+// allocatable returns the names of the physical registers in s that virtual ones can
+// be allocated to in functions with a CALL, in order.
+func allocatable(s reg.MaskSet) []string {
+	var ids []reg.ID
+	for id := range physical(s) {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	var names []string
+	for _, id := range ids {
+		f := reg.FamilyOfKind(id.Kind())
+		if f == nil {
+			continue // a pseudo register
+		}
+		spec := reg.S64
+		if id.Kind() == reg.KindVector {
+			spec = reg.S128
+		}
+		if r := f.Lookup(id.Index(), spec); r != nil && r.Info()&(reg.Restricted|reg.BasePointer) == 0 {
+			names = append(names, r.Asm())
+		}
+	}
+	return names
 }
 
 // passedAfter returns, for each instruction, the registers that hold values after
