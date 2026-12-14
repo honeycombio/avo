@@ -12,7 +12,7 @@ import (
 	"github.com/honeycombio/avo/internal/test"
 )
 
-//go:generate go run make_workflow.go -suite suite.json -output ../../.github/workflows/packages.yml
+//go:generate go run make_workflow.go -suite suite.json -actions ../../.github/workflows/ci.yml -output ../../.github/workflows/packages.yml
 
 // Custom flags.
 var (

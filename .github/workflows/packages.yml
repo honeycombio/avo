@@ -15,9 +15,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,9 +72,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -139,9 +139,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -208,9 +208,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -262,9 +262,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -319,9 +319,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -373,9 +373,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -430,9 +430,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -484,9 +484,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -538,9 +538,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -592,9 +592,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -646,9 +646,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -700,9 +700,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -754,9 +754,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -823,9 +823,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -895,9 +895,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -969,9 +969,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1043,9 +1043,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1107,9 +1107,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1161,9 +1161,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1218,9 +1218,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1275,9 +1275,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1329,9 +1329,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1383,9 +1383,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1437,9 +1437,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1491,9 +1491,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1550,9 +1550,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1604,9 +1604,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1665,9 +1665,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1726,9 +1726,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1792,9 +1792,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1853,9 +1853,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1907,9 +1907,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1961,9 +1961,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2015,9 +2015,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2029,7 +2029,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bytedance/gopkg
-          ref: a5eedbe96960cf0f801cf970e89f511842daee75
+          ref: cb95e587b0c3cfd3ba777dce2be2b2bacd6f7430
           path: gopkg
           persist-credentials: false
       - name: Setup Generator Module
@@ -2077,9 +2077,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2131,9 +2131,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2185,9 +2185,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2239,9 +2239,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2293,9 +2293,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2310,9 +2310,6 @@ jobs:
           ref: 5059e0b1da032295aa5b417ce83a3c11473ce40e
           path: go-metro
           persist-credentials: false
-      - name: Allow Older Go
-        working-directory: go-metro/_avo
-        run: go mod edit -go=1.25.0
       - name: Avo Module Replacement
         working-directory: go-metro/_avo
         run: |
@@ -2350,9 +2347,9 @@ jobs:
       changes: ${{ steps.compare.outputs.changes }}
     steps:
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           check-latest: true
       - name: Checkout avo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2367,9 +2364,6 @@ jobs:
           ref: 5059e0b1da032295aa5b417ce83a3c11473ce40e
           path: go-metro
           persist-credentials: false
-      - name: Allow Older Go
-        working-directory: go-metro/_avo
-        run: go mod edit -go=1.25.0
       - name: Avo Module Replacement
         working-directory: go-metro/_avo
         run: |
