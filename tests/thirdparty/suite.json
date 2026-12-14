@@ -7,7 +7,7 @@
             },
             "metadata": {
                 "description": "XXH3 algorithm in Go",
-                "stars": 582
+                "stars": 592
             },
             "default_branch": "master",
             "version": "v1.0.0-rc1",
@@ -76,7 +76,7 @@
             },
             "metadata": {
                 "description": "Go implementation of the BLS12-381 pairing",
-                "stars": 92
+                "stars": 93
             },
             "default_branch": "master",
             "version": "a88a5ae26844d7293359422888d7c7f69f43c845",
@@ -120,7 +120,7 @@
             },
             "metadata": {
                 "description": "Accelerate aggregated MD5 hashing performance up to 8x for AVX512 and 4x for AVX2. Useful for server applications that need to compute many MD5 sums in parallel.",
-                "stars": 217
+                "stars": 219
             },
             "default_branch": "master",
             "version": "30ad8af83f6868c2a30c615f3edf1a9366bf3f89",
@@ -145,7 +145,7 @@
             },
             "metadata": {
                 "description": "Pure Go implementation of BLAKE3 with AVX2 and SSE4.1 acceleration",
-                "stars": 494
+                "stars": 501
             },
             "default_branch": "master",
             "version": "25dba572f0e78ec108f0dd79c9c15288f542d7d9",
@@ -171,7 +171,7 @@
             },
             "metadata": {
                 "description": "Reed-Solomon Erasure Coding in Go",
-                "stars": 2091
+                "stars": 2099
             },
             "default_branch": "master",
             "version": "922778284547557265cff0f903ab5f4c27e40ae9",
@@ -196,7 +196,7 @@
             },
             "metadata": {
                 "description": "A pure-Go wyhash implementation.",
-                "stars": 35
+                "stars": 36
             },
             "default_branch": "master",
             "version": "32a3f7f6ba4797e2d87dab2969cc9dd63d39cce9",
@@ -230,10 +230,10 @@
             },
             "metadata": {
                 "description": "Optimized Go Compression Packages",
-                "stars": 5624
+                "stars": 5753
             },
             "default_branch": "master",
-            "version": "v1.20.0",
+            "version": "b2f84ef9461aa8e944dfe8c6a9d6494a419de451",
             "packages": [
                 {
                     "pkg": "huff0",
@@ -367,8 +367,7 @@
                 "stars": 128
             },
             "default_branch": "master",
-            "version": "0902316dce158c154b958ee5cfc706c62af29a42",
-            "known_issue": 494,
+            "version": "5cb4aa99e19ef2fbc2c4c475f1636839573cdaee",
             "packages": [
                 {
                     "module": "avo/go.mod",
@@ -391,7 +390,7 @@
                             "name": "Setup Generator Module",
                             "dir": "avo",
                             "commands": [
-                                "sed -i.bak '/+build ignore/d' asm.go",
+                                "sed -i.bak '/build ignore/d' asm.go",
                                 "go mod init github.com/dgryski/go-bloomindex/avo"
                             ]
                         }
@@ -515,7 +514,7 @@
             },
             "metadata": {
                 "description": "go-chaskey: an implementation of chaskey, an efficient MAC for microcontrollers",
-                "stars": 8
+                "stars": 9
             },
             "default_branch": "master",
             "version": "ba454392bc5ab6daae103e15147185f8f4a27dcc",
@@ -566,7 +565,7 @@
             },
             "metadata": {
                 "description": "An alternative interface to Sia",
-                "stars": 56
+                "stars": 55
             },
             "default_branch": "master",
             "version": "dff56a80f83653cb14eeeb57ba6ba3c3e942c412",
@@ -609,7 +608,7 @@
             },
             "metadata": {
                 "description": "Go library providing algorithms optimized to leverage the characteristics of modern CPUs",
-                "stars": 925
+                "stars": 931
             },
             "default_branch": "main",
             "version": "2bf3fdd47b1cdbe8fe020f032caf14891e10a85f",
@@ -673,7 +672,7 @@
             },
             "metadata": {
                 "description": "High-performance Curve25519/ristretto255 for Go.",
-                "stars": 79
+                "stars": 81
             },
             "default_branch": "master",
             "version": "d5a936accd94ef9da4c0fe9db0a6342dcdcfeadf",
@@ -698,7 +697,7 @@
             },
             "metadata": {
                 "description": "Go Deoxys-II-256-128",
-                "stars": 26
+                "stars": 27
             },
             "default_branch": "master",
             "version": "2091330c22b71dd4e04e15306498e68f3a1b3afc",
@@ -724,7 +723,7 @@
             "metadata": {
                 "description": "[mirror] Go supplementary cryptography libraries",
                 "homepage": "https://golang.org/x/crypto",
-                "stars": 3346
+                "stars": 3368
             },
             "default_branch": "master",
             "version": "v0.24.0",
@@ -751,7 +750,7 @@
             "metadata": {
                 "description": "filippo.io/edwards25519 — A safer, faster, and more powerful low-level edwards25519 Go implementation.",
                 "homepage": "https://filippo.io/edwards25519",
-                "stars": 187
+                "stars": 190
             },
             "default_branch": "main",
             "version": "v1.0.0-rc.1",
@@ -775,8 +774,8 @@
                 "name": "blake3"
             },
             "metadata": {
-                "description": "An AVX-512 accelerated implementation of the BLAKE3 cryptographic hash function",
-                "stars": 423
+                "description": "A SIMD-accelerated implementation of the BLAKE3 cryptographic hash function",
+                "stars": 429
             },
             "default_branch": "master",
             "version": "v1.1.7",
@@ -836,7 +835,7 @@
             "metadata": {
                 "description": "The Go programming language",
                 "homepage": "https://go.dev",
-                "stars": 136984
+                "stars": 139469
             },
             "default_branch": "master",
             "version": "go1.26.5",
@@ -898,6 +897,72 @@
                             ]
                         }
                     ]
+                },
+                {
+                    "pkg": "src/crypto/internal/fips140/aes",
+                    "module": "src/crypto/internal/fips140/aes/_asm/standard/go.mod",
+                    "root": ".",
+                    "toolchain": ".",
+                    "setup": [
+                        {
+                            "name": "Compile Go Toolchain",
+                            "dir": "src",
+                            "commands": [
+                                "./make.bash"
+                            ]
+                        },
+                        {
+                            "name": "Fix Outdated Names in Generator (until go.dev/cl/872605)",
+                            "dir": "src/crypto/internal/fips140/aes/_asm/standard",
+                            "commands": [
+                                "sed -i 's#Package(\"crypto/aes\")#Package(\"crypto/internal/fips140/aes\")#' aes_amd64.go",
+                                "sed -i 's#\"../../asm_amd64.s\"#\"../../aes_amd64.s\"#' aes_amd64.go"
+                            ]
+                        }
+                    ],
+                    "generate": [
+                        {
+                            "commands": [
+                                "go generate -v -x ./src/crypto/internal/fips140/aes/_asm/standard"
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test -short crypto/aes/... crypto/cipher/... crypto/internal/fips140/aes/..."
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "pkg": "src/crypto/internal/fips140/nistec",
+                    "module": "src/crypto/internal/fips140/nistec/_asm/go.mod",
+                    "root": ".",
+                    "toolchain": ".",
+                    "setup": [
+                        {
+                            "name": "Compile Go Toolchain",
+                            "dir": "src",
+                            "commands": [
+                                "./make.bash"
+                            ]
+                        }
+                    ],
+                    "generate": [
+                        {
+                            "commands": [
+                                "go generate -v -x ./src/crypto/internal/fips140/nistec/_asm"
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test -short crypto/internal/fips140/nistec/... crypto/internal/fips140test/... crypto/ecdsa/... crypto/ecdh/... crypto/elliptic/..."
+                            ]
+                        }
+                    ]
                 }
             ]
         },
@@ -909,7 +974,7 @@
             "metadata": {
                 "description": "CIRCL: Cloudflare Interoperable Reusable Cryptographic Library",
                 "homepage": "http://blog.cloudflare.com/introducing-circl",
-                "stars": 1714
+                "stars": 1775
             },
             "default_branch": "main",
             "version": "v1.1.0",
@@ -959,7 +1024,7 @@
             },
             "metadata": {
                 "description": "Universal Utilities for Go",
-                "stars": 2049
+                "stars": 2052
             },
             "default_branch": "main",
             "version": "a5eedbe96960cf0f801cf970e89f511842daee75",
@@ -988,7 +1053,167 @@
                     ]
                 }
             ]
+        },
+        {
+            "repository": {
+                "owner": "minio",
+                "name": "minlz"
+            },
+            "metadata": {
+                "description": "MinLZ is a LZ77 compressor, focused on realtime data compression",
+                "stars": 197
+            },
+            "default_branch": "main",
+            "version": "v1.3.3",
+            "packages": [
+                {
+                    "module": "_generate/go.mod",
+                    "generate": [
+                        {
+                            "dir": "_generate",
+                            "commands": [
+                                "go generate -v -x ./..."
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test -short ./..."
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "label": "arm64",
+                    "runs_on": "ubuntu-24.04-arm",
+                    "module": "_generate/go.mod",
+                    "generate": [
+                        {
+                            "dir": "_generate",
+                            "commands": [
+                                "go generate -v -x ./..."
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test -short ./..."
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "repository": {
+                "owner": "pierrec",
+                "name": "lz4"
+            },
+            "metadata": {
+                "description": "LZ4 compression and decompression in pure Go",
+                "stars": 978
+            },
+            "default_branch": "v4",
+            "version": "141af19f8ff369ff50de6cd8596dd25687967190",
+            "packages": [
+                {
+                    "pkg": "internal/lz4block",
+                    "module": "internal/lz4block/_gen/go.mod",
+                    "root": ".",
+                    "generate": [
+                        {
+                            "commands": [
+                                "go generate -v -x ./internal/lz4block"
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test -short ./..."
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "pkg": "internal/lz4block",
+                    "label": "arm64",
+                    "runs_on": "ubuntu-24.04-arm",
+                    "module": "internal/lz4block/_gen/go.mod",
+                    "root": ".",
+                    "generate": [
+                        {
+                            "commands": [
+                                "go generate -v -x ./internal/lz4block"
+                            ]
+                        }
+                    ],
+                    "test": [
+                        {
+                            "commands": [
+                                "go test -short ./..."
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "repository": {
+                "owner": "dgryski",
+                "name": "go-metro"
+            },
+            "metadata": {
+                "description": "Go translation of MetroHash",
+                "stars": 120
+            },
+            "default_branch": "master",
+            "version": "5059e0b1da032295aa5b417ce83a3c11473ce40e",
+            "packages": [
+                {
+                    "module": "_avo/go.mod",
+                    "setup": [
+                        {
+                            "name": "Allow Older Go",
+                            "dir": "_avo",
+                            "commands": [
+                                "go mod edit -go=1.25.0"
+                            ]
+                        }
+                    ],
+                    "generate": [
+                        {
+                            "commands": [
+                                "go generate -v -x"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "label": "arm64",
+                    "runs_on": "ubuntu-24.04-arm",
+                    "module": "_avo/go.mod",
+                    "setup": [
+                        {
+                            "name": "Allow Older Go",
+                            "dir": "_avo",
+                            "commands": [
+                                "go mod edit -go=1.25.0"
+                            ]
+                        }
+                    ],
+                    "generate": [
+                        {
+                            "commands": [
+                                "go generate -v -x"
+                            ]
+                        }
+                    ]
+                }
+            ]
         }
     ],
-    "metadata_last_update": "2026-09-01T05:30:47.927043852Z"
+    "metadata_last_update": "2026-12-14T03:31:31.80382472Z"
 }

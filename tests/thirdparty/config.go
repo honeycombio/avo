@@ -253,6 +253,14 @@ func (p *Package) RunsOnOrDefault() string {
 	return "ubuntu-latest"
 }
 
+// GOARCH returns the architecture of the GitHub Actions runner for this test.
+func (p *Package) GOARCH() string {
+	if strings.HasSuffix(p.RunsOnOrDefault(), "-arm") {
+		return "arm64"
+	}
+	return "amd64"
+}
+
 // WorkingDirectory returns the base directory for all steps in the test.
 func (p *Package) WorkingDirectory() string {
 	if p.Root != "" {
@@ -309,6 +317,9 @@ func (p *Package) Steps(c *Context) []*Step {
 			"go mod edit -modfile=" + modfile + " -require=" + fork + "@" + invalid,
 			"go mod edit -modfile=" + modfile + " -replace=" + fork + "=" + c.AvoDirectory,
 			"go mod tidy -modfile=" + modfile,
+			// Fail if anything still depends on upstream, since the test would
+			// then pass without using the avo version under test.
+			"if grep -F '" + upstream + " ' " + modfile + "; then exit 1; fi",
 		},
 	})
 
@@ -412,6 +423,24 @@ func (p Projects) Tests() []*Test {
 		}
 	}
 	return ts
+}
+
+// Select returns the test cases with the given IDs, in order. It is an error if
+// there is none with an ID, so that a misspelled or outdated one is not ignored.
+func (p Projects) Select(ids []string) ([]*Test, error) {
+	tests := map[string]*Test{}
+	for _, t := range p.Tests() {
+		tests[t.ID()] = t
+	}
+	var ts []*Test
+	for _, id := range ids {
+		t, ok := tests[id]
+		if !ok {
+			return nil, fmt.Errorf("no test %q", id)
+		}
+		ts = append(ts, t)
+	}
+	return ts, nil
 }
 
 // Ranked returns a copy of the projects list ranked in desending order of

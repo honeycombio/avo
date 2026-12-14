@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/honeycombio/avo/internal/test"
@@ -17,6 +18,7 @@ import (
 var (
 	suitefilename = flag.String("suite", "", "projects configuration")
 	preserve      = flag.Bool("preserve", false, "preserve working directories")
+	packages      = flag.String("packages", "", "comma-separated IDs of the tests to run (default all)")
 	latest        = flag.Bool("latest", false, "use latest versions of each project")
 )
 
@@ -33,10 +35,21 @@ func TestPackages(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, tst := range s.Projects.Tests() {
+	tests := s.Projects.Tests()
+	if *packages != "" {
+		tests, err = s.Projects.Select(strings.Split(*packages, ","))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, tst := range tests {
 		t.Run(tst.ID(), func(t *testing.T) {
 			if tst.Project.Skip() {
 				t.Skipf("skip: %s", tst.Project.Reason())
+			}
+			if arch := tst.Package.GOARCH(); arch != runtime.GOARCH {
+				t.Skipf("skip: test is for %s", arch)
 			}
 			dir, clean := test.TempDir(t)
 			if !*preserve {
