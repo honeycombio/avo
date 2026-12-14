@@ -28,4 +28,4 @@ jobs:
         working-directory: tests/thirdparty
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go test -timeout 15m -args -net -suite suite.json
+        run: go test -timeout 30m -args -net -suite suite.json

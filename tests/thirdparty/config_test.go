@@ -237,6 +237,24 @@ func TestSuiteFileRoundtrip(t *testing.T) {
 	}
 }
 
+func TestPackageGOARCH(t *testing.T) {
+	cases := []struct {
+		RunsOn string
+		Expect string
+	}{
+		{"", "amd64"},
+		{"ubuntu-latest", "amd64"},
+		{"ubuntu-24.04", "amd64"},
+		{"ubuntu-24.04-arm", "arm64"},
+	}
+	for _, c := range cases {
+		p := &Package{RunsOn: c.RunsOn}
+		if got := p.GOARCH(); got != c.Expect {
+			t.Errorf("RunsOn %q: GOARCH() = %q; expect %q", c.RunsOn, got, c.Expect)
+		}
+	}
+}
+
 // TestUpstreamGuard checks that the module replacement step fails if the
 // generator still depends on upstream avo.
 func TestUpstreamGuard(t *testing.T) {

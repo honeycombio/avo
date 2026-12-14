@@ -38,6 +38,9 @@ func TestPackages(t *testing.T) {
 			if tst.Project.Skip() {
 				t.Skipf("skip: %s", tst.Project.Reason())
 			}
+			if arch := tst.Package.GOARCH(); arch != runtime.GOARCH {
+				t.Skipf("skip: test is for %s", arch)
+			}
 			dir, clean := test.TempDir(t)
 			if !*preserve {
 				defer clean()

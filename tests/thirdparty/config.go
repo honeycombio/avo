@@ -253,6 +253,14 @@ func (p *Package) RunsOnOrDefault() string {
 	return "ubuntu-latest"
 }
 
+// GOARCH returns the architecture of the GitHub Actions runner for this test.
+func (p *Package) GOARCH() string {
+	if strings.HasSuffix(p.RunsOnOrDefault(), "-arm") {
+		return "arm64"
+	}
+	return "amd64"
+}
+
 // WorkingDirectory returns the base directory for all steps in the test.
 func (p *Package) WorkingDirectory() string {
 	if p.Root != "" {
