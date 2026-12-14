@@ -108,7 +108,7 @@ func AMD64(text string, reads, writes []operand.Op) { ctx.AMD64(text, reads, wri
 // The text must not name registers itself, branch or move the stack pointer.
 // Nor may it encode an instruction that uses registers, as with WORD.
 // Flags do not carry across it in either direction: text that reads them must
-// set them too, as in "CMP $8, %0; CSEL LO, %0, %1, %2".
+// set them first, as in "CMP $8, %0; CSEL LO, %0, %1, %2", or generation fails.
 // Generating any other architecture from a program that reaches this is an
 // error; test Target first.
 func ARM64(text string, reads, writes []operand.Op) { ctx.ARM64(text, reads, writes) }
