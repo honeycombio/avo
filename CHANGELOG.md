@@ -2,15 +2,21 @@
 
 Releases up to v0.6.0 are those of [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo/releases).
 
-## Unreleased
+## v0.7.1 (2026-12-13)
+
+Fixes a regression in v0.7.0: some functions with a `CALL` failed with "failed to allocate registers". If that is the case for yours, add `NoRegisterArguments`. Other generated code does not change.
 
 ### Added
 
-* `NoRegisterArguments` declares that the functions that a function calls take no arguments in registers, as is so for Go functions and `runtime·memmove`. Then avo can use all registers but BP up to the call. Without it, a register that was written for another purpose may be an argument, and v0.7.0 failed to allocate registers for some functions that v0.6.0 could.
+* `NoRegisterArguments` declares that the functions that a function calls take no arguments in registers, as is so for Go functions and `runtime·memmove`. Then avo can use all registers but BP up to the call. Without it, a register that was written for another purpose may be an argument, and v0.7.0 failed to allocate registers for some functions that v0.6.0 could. (#34)
 
 ### Changed
 
-* If there are not enough registers, the error names those that are reserved because they may hold arguments of a `CALL`. Before, it only mentioned BP.
+* If there are not enough registers, the error names those that are reserved because they may hold arguments of a `CALL`. Before, it only mentioned BP. (#34)
+
+### Testing
+
+* Random programs check that values survive in the registers that pass them to another function, on amd64 and arm64, and that AVX-512 masks and registers that were never written to are handled correctly. The inputs and outputs of AVX-512 instructions are checked against the CPU, if it has them. (#33)
 
 ## v0.7.0 (2026-12-13)
 
