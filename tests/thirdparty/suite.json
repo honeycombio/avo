@@ -1027,7 +1027,7 @@
                 "stars": 2052
             },
             "default_branch": "main",
-            "version": "a5eedbe96960cf0f801cf970e89f511842daee75",
+            "version": "cb95e587b0c3cfd3ba777dce2be2b2bacd6f7430",
             "packages": [
                 {
                     "pkg": "util/xxhash3",

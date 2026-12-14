@@ -204,7 +204,7 @@ func GenerateWorkflow(s *thirdparty.Suite, setupgo, checkout string) ([]byte, er
 		g.Dedent()
 	}
 
-	writeChangesJob(g, s.Projects.Tests())
+	writeChangesJob(g, s.Projects.Tests(), checkout)
 	g.Dedent()
 
 	return g.Result()
@@ -224,8 +224,8 @@ func writeCommands(g *prnt.Generator, pkgdir string, step *thirdparty.Step) {
 }
 
 // writeChangesJob writes the job that lists the changes to the generated code of
-// all test cases.
-func writeChangesJob(g *prnt.Generator, tests []*thirdparty.Test) {
+// all test cases, with the given reference to the checkout action.
+func writeChangesJob(g *prnt.Generator, tests []*thirdparty.Test, checkout string) {
 	g.Linef("changes:")
 	g.Indent()
 	g.Linef("runs-on: ubuntu-latest")
@@ -236,7 +236,7 @@ func writeChangesJob(g *prnt.Generator, tests []*thirdparty.Test) {
 	}
 	g.Linef("steps:")
 	g.Linef("  - name: Checkout avo")
-	g.Linef("    uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1")
+	g.Linef("    uses: %s", checkout)
 	g.Linef("    with:")
 	g.Linef("      persist-credentials: false")
 	g.Linef("  - name: List Changes to Generated Code")

@@ -2029,7 +2029,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bytedance/gopkg
-          ref: a5eedbe96960cf0f801cf970e89f511842daee75
+          ref: cb95e587b0c3cfd3ba777dce2be2b2bacd6f7430
           path: gopkg
           persist-credentials: false
       - name: Setup Generator Module
