@@ -11,3 +11,17 @@ updates:
       golang-x:
         patterns:
           - golang.org/x/*
+  # Upgrade actions together: packages.yml is generated with the versions of
+  # actions in ci.yml, so a pull request must change both.
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: .github
+    groups:
+      actions:
+        patterns:
+          - "*"

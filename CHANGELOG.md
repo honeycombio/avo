@@ -4,6 +4,10 @@ Releases up to v0.6.0 are those of [`mmcloughlin/avo`](https://github.com/mmclou
 
 ## Unreleased
 
+### Upgrading
+
+* Go 1.26 or later is required, up from 1.25, as the current `golang.org/x` modules need it.
+
 ### Fixed
 
 * `ARM64` text that reads condition flags which it did not set is now an error. The documentation already ruled this out, but it was accepted, and the result could be silently wrong: an amd64 instruction in between, such as `BSRQ`, may become arm64 ones that change the flags. Set the flags in the same text.

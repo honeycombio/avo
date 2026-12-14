@@ -4,10 +4,12 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 
 	"github.com/honeycombio/avo/internal/prnt"
@@ -16,6 +18,7 @@ import (
 
 var (
 	suitefilename = flag.String("suite", "", "third-party test suite configuration")
+	actions       = flag.String("actions", "", "workflow file to copy the versions of actions from")
 	output        = flag.String("output", "", "path to output file (default stdout)")
 )
 
@@ -38,6 +41,23 @@ func mainerr() error {
 		return err
 	}
 
+	// Use the same versions of actions as another workflow, so that the output
+	// stays up to date if a tool such as Dependabot upgrades them in both files.
+	workflow, err := os.ReadFile(*actions)
+	if err != nil {
+		return err
+	}
+
+	setupgo, err := FindAction(workflow, "actions/setup-go")
+	if err != nil {
+		return err
+	}
+
+	checkout, err := FindAction(workflow, "actions/checkout")
+	if err != nil {
+		return err
+	}
+
 	// Determine output.
 	w := os.Stdout
 	if *output != "" {
@@ -50,7 +70,7 @@ func mainerr() error {
 	}
 
 	// Generate workflow file.
-	b, err := GenerateWorkflow(suite)
+	b, err := GenerateWorkflow(suite, setupgo, checkout)
 	if err != nil {
 		return err
 	}
@@ -63,7 +83,27 @@ func mainerr() error {
 	return nil
 }
 
-func GenerateWorkflow(s *thirdparty.Suite) ([]byte, error) {
+// FindAction returns the reference to the named action in a workflow file, with
+// the comment that states its version. All references to it must be the same.
+func FindAction(workflow []byte, name string) (string, error) {
+	re := regexp.MustCompile(`(?m)^\s*(?:- )?uses: (` + regexp.QuoteMeta(name) + `@.*\S)\s*$`)
+	var action string
+	for _, match := range re.FindAllSubmatch(workflow, -1) {
+		found := string(match[1])
+		if action != "" && found != action {
+			return "", fmt.Errorf("different versions of action %s: %q and %q", name, action, found)
+		}
+		action = found
+	}
+	if action == "" {
+		return "", fmt.Errorf("action %s not found", name)
+	}
+	return action, nil
+}
+
+// GenerateWorkflow generates a workflow to run the given suite, with the given
+// references to the setup-go and checkout actions.
+func GenerateWorkflow(s *thirdparty.Suite, setupgo, checkout string) ([]byte, error) {
 	g := &prnt.Generator{}
 	g.SetIndentString("  ")
 
@@ -101,15 +141,15 @@ func GenerateWorkflow(s *thirdparty.Suite) ([]byte, error) {
 
 		// Install Go.
 		g.Linef("- name: Install Go")
-		g.Linef("  uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0")
+		g.Linef("  uses: %s", setupgo)
 		g.Linef("  with:")
-		g.Linef("    go-version: 1.26.x")
+		g.Linef("    go-version: 1.27.x")
 		g.Linef("    check-latest: true")
 
 		// Checkout avo.
 		avodir := "avo"
 		g.Linef("- name: Checkout avo")
-		g.Linef("  uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1")
+		g.Linef("  uses: %s", checkout)
 		g.Linef("  with:")
 		g.Linef("    path: %s", avodir)
 		g.Linef("    persist-credentials: false")
@@ -118,7 +158,7 @@ func GenerateWorkflow(s *thirdparty.Suite) ([]byte, error) {
 		// Checkout the third-party package.
 		pkgdir := t.Project.Repository.Name
 		g.Linef("- name: Checkout %s", t.Project.Repository)
-		g.Linef("  uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1")
+		g.Linef("  uses: %s", checkout)
 		g.Linef("  with:")
 		g.Linef("    repository: %s", t.Project.Repository)
 		g.Linef("    ref: %s", t.Project.Version)
