@@ -184,6 +184,28 @@ func TestNoRegisterArgumentsErrors(t *testing.T) {
 	}
 }
 
+func TestNoRegisterArgumentsABI0(t *testing.T) {
+	const target = operand.LabelRef("·g<ABI0>(SB)")
+	for _, c := range []struct {
+		Name string
+		Call func(*build.Context)
+	}{
+		{"Call", func(ctx *build.Context) { ctx.CALL(target); ctx.RET() }},
+		{"TailCall", func(ctx *build.Context) { ctx.JMP(target) }},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			ctx := build.NewContext()
+			ctx.Function("f")
+			ctx.NoRegisterArguments()
+			c.Call(ctx)
+			ctx.Function("g")
+			ctx.ADDQ(reg.RAX, reg.RAX)
+			ctx.RET()
+			expectCompileError(t, ctx, "function f: NoRegisterArguments: ·g<ABI0>(SB) reads AX, which it has not written to")
+		})
+	}
+}
+
 // TestAllocationErrorNamesPassedRegisters checks that the author learns which
 // registers are not available, and what to do about it.
 func TestAllocationErrorNamesPassedRegisters(t *testing.T) {
