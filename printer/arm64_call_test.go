@@ -78,6 +78,7 @@ func TestARM64Call(t *testing.T) {
 			if name == "caller" {
 				ctx.CALL(operand.LabelRef("·callee_amd64(SB)"))
 				ctx.CALL(operand.LabelRef("·callee_amd64<ABI0>(SB)"))
+				ctx.CALL(operand.LabelRef("·callee_amd64<ABI0>+0(SB)"))
 				ctx.CALL(operand.LabelRef("·callee_amd64+0(SB)"))
 				ctx.CALL(operand.LabelRef("·elsewhere_amd64(SB)"))
 			}
@@ -88,7 +89,7 @@ func TestARM64Call(t *testing.T) {
 			t.Fatal(err)
 		}
 		expectLines(t, out, []string{
-			"TEXT ·callee_arm64(SB)", "CALL ·callee_arm64(SB)", "CALL ·callee_arm64<ABI0>(SB)", "CALL ·callee_arm64+0(SB)", "CALL ·elsewhere_amd64(SB)",
+			"TEXT ·callee_arm64(SB)", "CALL ·callee_arm64(SB)", "CALL ·callee_arm64<ABI0>(SB)", "CALL ·callee_arm64<ABI0>+0(SB)", "CALL ·callee_arm64+0(SB)", "CALL ·elsewhere_amd64(SB)",
 		}, nil)
 	})
 
@@ -203,6 +204,70 @@ func TestARM64CallTwins(t *testing.T) {
 				t.Fatal(err)
 			}
 			expectLines(t, out, []string{c.want}, nil)
+		})
+	}
+}
+
+func TestARM64ABI0Twin(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		target  operand.LabelRef
+		caller  func(*build.Context)
+		generic func(*build.Context)
+		want    string
+	}{
+		{
+			"RegisterArgument", "·h_bmi2<ABI0>(SB)", func(ctx *build.Context) { ctx.NoRegisterArguments() },
+			func(ctx *build.Context) {
+				// If v gets AX, the move disappears but the argument remains.
+				v := ctx.GP64()
+				ctx.MOVQ(reg.RAX, v)
+				ctx.ADDQ(v, v)
+			}, "NoRegisterArguments",
+		},
+		{
+			"InternalArgument", "h_bmi2<>(SB)", func(ctx *build.Context) { ctx.NoRegisterArguments() },
+			func(ctx *build.Context) { ctx.ADDQ(reg.RAX, reg.RAX) }, "NoRegisterArguments",
+		},
+		{
+			"MaySplit", "·h_bmi2+0(SB)", func(ctx *build.Context) { ctx.AllocLocal(8) },
+			func(ctx *build.Context) {}, "NoLocalPointers",
+		},
+		{
+			"NotLeaf", "·h_bmi2<ABI0>(SB)", func(ctx *build.Context) { ctx.AllocLocal(8) },
+			func(ctx *build.Context) { ctx.Attributes(attr.NOSPLIT); ctx.JMP(operand.LabelRef("·other(SB)")) }, "NoLocalPointers",
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := build.NewContext()
+			ctx.Function("caller")
+			ctx.SignatureExpr("func()")
+			c.caller(ctx)
+			ctx.CALL(c.target)
+			ctx.RET()
+			define := ctx.Function
+			if !strings.HasPrefix(string(c.target), "·") {
+				define = ctx.InternalFunction
+			}
+			define("h_bmi2")
+			ctx.Attributes(attr.NOSPLIT)
+			ctx.RET()
+			define("h_amd64")
+			c.generic(ctx)
+			ctx.RET()
+			f, err := ctx.Result()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := pass.Compile.Execute(f); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := printer.NewARM64Asm(printer.Config{ARM64PreferBMI2: true}).Print(f); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := printer.NewARM64Asm(printer.Config{}).Print(f); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("got %v; want error mentioning %s", err, c.want)
+			}
 		})
 	}
 }
