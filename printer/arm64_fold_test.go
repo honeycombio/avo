@@ -2,11 +2,13 @@ package printer_test
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/honeycombio/avo/build"
 	"github.com/honeycombio/avo/operand"
+	"github.com/honeycombio/avo/pass"
 	"github.com/honeycombio/avo/printer"
 	"github.com/honeycombio/avo/reg"
 )
@@ -616,4 +618,34 @@ func TestARM64VecPairFold(t *testing.T) {
 		out := Print(t, foldContext(cases[0].body), printer.NewARM64Asm)
 		expectLines(t, out, []string{"FMOVQ (R5), F0", "FMOVQ 16(R5), F1"}, []string{"FLDPQ"})
 	})
+}
+
+func BenchmarkARM64MADDFold(b *testing.B) {
+	for _, n := range []int{0, 1, 128, 512} {
+		b.Run(strconv.Itoa(n), func(b *testing.B) {
+			ctx := foldContext(func(ctx *build.Context) {
+				ctx.XORQ(reg.RAX, reg.RAX)
+				ctx.MOVQ(operand.U32(3), reg.R8)
+				for i := range n {
+					// Each add leaves R9 dead, so every pair can fold.
+					ctx.MOVQ(operand.U32(i+1), reg.R9)
+					ctx.IMULQ(reg.R8, reg.R9)
+					ctx.ADDQ(reg.R9, reg.RAX)
+				}
+			})
+			f, err := ctx.Result()
+			if err != nil {
+				b.Fatal(err)
+			}
+			if err := pass.Compile.Execute(f); err != nil {
+				b.Fatal(err)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := printer.NewARM64Asm(printer.Config{}).Print(f); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
 }
