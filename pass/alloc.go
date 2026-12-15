@@ -3,6 +3,7 @@ package pass
 import (
 	"errors"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/honeycombio/avo/reg"
@@ -19,7 +20,7 @@ type Allocator struct {
 	registers  []reg.ID
 	priority   map[reg.ID]int
 	allocation reg.Allocation
-	edges      []*edge
+	edges      []edge
 	possible   map[reg.ID][]reg.ID
 }
 
@@ -96,7 +97,7 @@ func (a *Allocator) AddInterferenceSet(r reg.Register, s reg.MaskSet) {
 func (a *Allocator) AddInterference(x, y reg.ID) {
 	a.Add(x)
 	a.Add(y)
-	a.edges = append(a.edges, &edge{X: x, Y: y})
+	a.edges = append(a.edges, edge{X: x, Y: y})
 }
 
 // Add adds a register to be allocated. Does nothing if the register has already been added.
@@ -112,48 +113,62 @@ func (a *Allocator) Add(v reg.ID) {
 
 // Allocate allocates physical registers.
 func (a *Allocator) Allocate() (reg.Allocation, error) {
-	for {
-		if err := a.update(); err != nil {
-			return nil, err
-		}
-
-		if a.remaining() == 0 {
-			break
-		}
-
-		v := a.mostrestricted()
-		if err := a.alloc(v); err != nil {
-			return nil, err
-		}
-	}
-	return a.allocation, nil
-}
-
-// update possible allocations based on edges.
-func (a *Allocator) update() error {
-	var rem []*edge
+	// Apply fixed constraints first. Index the rest in both directions,
+	// preserving edge order so either endpoint can be allocated first.
+	neighbors := map[reg.ID][]reg.ID{}
 	for _, e := range a.edges {
 		x := a.allocation.LookupDefault(e.X)
 		y := a.allocation.LookupDefault(e.Y)
 		switch {
 		case x.IsVirtual() && y.IsVirtual():
-			rem = append(rem, e)
-			continue
+			neighbors[e.X] = append(neighbors[e.X], e.Y)
+			neighbors[e.Y] = append(neighbors[e.Y], e.X)
 		case x.IsPhysical() && y.IsPhysical():
 			if x == y {
-				return errors.New("impossible register allocation")
+				return nil, errors.New("impossible register allocation")
 			}
-		case x.IsPhysical() && y.IsVirtual():
+		case x.IsPhysical():
 			a.discardconflicting(y, x)
-		case x.IsVirtual() && y.IsPhysical():
-			a.discardconflicting(x, y)
 		default:
-			panic("unreachable")
+			a.discardconflicting(x, y)
+		}
+	}
+
+	for len(a.possible) > 0 {
+		v := a.mostrestricted()
+		if err := a.alloc(v); err != nil {
+			a.keepPending(0)
+			return nil, err
+		}
+		// Only edges incident to v can have changed. An already physical
+		// neighbor was dealt with when it was assigned.
+		for _, w := range neighbors[v] {
+			if w == v {
+				a.keepPending(v)
+				return nil, errors.New("impossible register allocation")
+			}
+			if u := a.allocation.LookupDefault(w); u.IsVirtual() {
+				a.discardconflicting(u, a.allocation[v])
+			}
+		}
+	}
+	a.keepPending(0)
+	return a.allocation, nil
+}
+
+// keepPending keeps unresolved edges for the next Allocate call. On a self-conflict,
+// retain the edges as they stood before the last assignment.
+func (a *Allocator) keepPending(last reg.ID) {
+	unresolved := func(v reg.ID) bool {
+		return (last.IsVirtual() && v == last) || a.allocation.LookupDefault(v).IsVirtual()
+	}
+	var rem []edge
+	for _, e := range a.edges {
+		if unresolved(e.X) && unresolved(e.Y) {
+			rem = append(rem, e)
 		}
 	}
 	a.edges = rem
-
-	return nil
 }
 
 // mostrestricted returns the virtual register with the least possibilities.
@@ -171,11 +186,18 @@ func (a *Allocator) mostrestricted() reg.ID {
 	return v
 }
 
-// discardconflicting removes registers from vs possible list that conflict with p.
+// discardconflicting removes p from v's list of possible registers.
 func (a *Allocator) discardconflicting(v, p reg.ID) {
-	a.possible[v] = filterregisters(a.possible[v], func(r reg.ID) bool {
-		return r != p
-	})
+	ps := a.possible[v]
+	if i := slices.Index(ps, p); i >= 0 {
+		// Add gives each virtual register its own list in priority order.
+		ps = slices.Delete(ps, i, i+1)
+		// Don't retain a large backing array if allocation fails.
+		if len(ps) <= cap(ps)/2 {
+			ps = slices.Clone(ps)
+		}
+	}
+	a.possible[v] = ps
 }
 
 // alloc attempts to allocate a register to v.
@@ -188,11 +210,6 @@ func (a *Allocator) alloc(v reg.ID) error {
 	a.allocation[v] = p
 	delete(a.possible, v)
 	return nil
-}
-
-// remaining returns the number of unallocated registers.
-func (a *Allocator) remaining() int {
-	return len(a.possible)
 }
 
 // possibleregisters returns all allocate-able registers for the given virtual.

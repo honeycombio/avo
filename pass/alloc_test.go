@@ -119,3 +119,17 @@ func BenchmarkAllocator(b *testing.B) {
 		}
 	}
 }
+
+func TestAllocatorSelfInterference(t *testing.T) {
+	a, err := NewAllocatorForKind(reg.KindGP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := reg.NewCollection().GP64().ID()
+	a.AddInterference(v, v)
+	for range 2 {
+		if _, err := a.Allocate(); err == nil {
+			t.Fatal("expected allocation error")
+		}
+	}
+}
