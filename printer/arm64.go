@@ -11,6 +11,7 @@ import (
 
 	"github.com/honeycombio/avo/attr"
 	"github.com/honeycombio/avo/buildtags"
+	"github.com/honeycombio/avo/internal/call"
 	"github.com/honeycombio/avo/internal/prnt"
 	"github.com/honeycombio/avo/ir"
 	"github.com/honeycombio/avo/operand"
@@ -59,7 +60,7 @@ type arm64 struct {
 
 	// defined maps the name of each function in the file being printed to the
 	// function emitted for it: itself, or its twin if it is skipped.
-	defined map[string]*ir.Function
+	defined map[string]emittedFunction
 
 	// names has the result of emittedNames for that file.
 	names map[string]string
@@ -568,6 +569,7 @@ func (p *arm64) Print(f *ir.File) ([]byte, error) {
 	p.header(f)
 	twins := collectTwins(f)
 	p.defined = p.emittedFunctions(f, twins)
+	defer func() { p.defined = nil }()
 	p.names = p.emittedNames(f, twins)
 	for _, s := range f.Sections {
 		switch s := s.(type) {
@@ -678,21 +680,33 @@ func (p *arm64) emittedNames(f *ir.File, twins map[string]twinPair) map[string]s
 	return names
 }
 
+type emittedFunction struct {
+	fn *ir.Function
+	// Only needed when substituting a twin for the named function.
+	leaf      bool
+	arguments []string
+}
+
 // emittedFunctions maps the name of each function in f to the function emitted
 // for it.
-func (p *arm64) emittedFunctions(f *ir.File, twins map[string]twinPair) map[string]*ir.Function {
+func (p *arm64) emittedFunctions(f *ir.File, twins map[string]twinPair) map[string]emittedFunction {
 	emitted := make(map[string]*ir.Function) // by logical name
 	for _, fn := range f.Functions() {
 		if !p.skipped(fn.Name, twins) {
 			emitted[logicalName(fn.Name)] = fn
 		}
 	}
-	defined := make(map[string]*ir.Function)
+	defined := make(map[string]emittedFunction)
 	for _, fn := range f.Functions() {
-		defined[fn.Name] = fn
+		e := emittedFunction{fn: fn}
 		if p.skipped(fn.Name, twins) {
-			defined[fn.Name] = emitted[logicalName(fn.Name)]
+			e.fn = emitted[logicalName(fn.Name)]
+			e.leaf = call.NoSplitLeaf(e.fn)
+			if is := e.fn.Instructions(); len(is) > 0 {
+				e.arguments = call.Allocatable(is[0].LiveIn)
+			}
 		}
+		defined[fn.Name] = e
 	}
 	return defined
 }
@@ -818,7 +832,7 @@ func (p *arm64) function(f *ir.Function, twins map[string]twinPair) {
 		return
 	}
 	name := p.names[f.Name]
-	if err := checkCalls(f); err != nil {
+	if err := p.checkCalls(f); err != nil {
 		p.AddError(err)
 		return
 	}

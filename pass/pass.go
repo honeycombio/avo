@@ -27,7 +27,7 @@ var Compile = Concat(
 	FunctionPass(VerifyCalls),
 	Func(VerifyBasePointer),
 	FunctionPass(AllocateRegisters),
-	FunctionPass(PruneZeroExtendingSelfMoves),
+	keepArguments(PruneZeroExtendingSelfMoves),
 	FunctionPass(BindRegisters),
 	FunctionPass(VerifyAllocation),
 	FunctionPass(VerifyHighBytes),
@@ -35,7 +35,7 @@ var Compile = Concat(
 	Func(VerifyLocalPointers),
 	Func(IncludeTextFlagHeader),
 	Func(IncludeFuncDataHeader),
-	FunctionPass(PruneSelfMoves),
+	keepArguments(PruneSelfMoves),
 	FunctionPass(RequiredISAExtensions),
 )
 

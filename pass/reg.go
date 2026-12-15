@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/honeycombio/avo/gotypes"
+	"github.com/honeycombio/avo/internal/call"
 	"github.com/honeycombio/avo/ir"
 	"github.com/honeycombio/avo/operand"
 	"github.com/honeycombio/avo/reg"
@@ -294,9 +295,9 @@ func unavailable(fn *ir.Function, k reg.Kind, passed map[*ir.Instruction]reg.Mas
 	for _, s := range passed {
 		all.Update(s.OfKind(k))
 	}
-	if rs := allocatable(all); len(rs) > 0 {
+	if rs := call.Allocatable(all); len(rs) > 0 {
 		reason := "in parts of the function, virtual registers cannot use " + strings.Join(rs, ", ") + ", as another function may read what was written there"
-		if !fn.NoRegisterArguments && slices.ContainsFunc(fn.Instructions(), callsOrJumps) {
+		if !fn.NoRegisterArguments && slices.ContainsFunc(fn.Instructions(), call.CallsOrJumps) {
 			reason += "; if those it calls have no arguments in registers, use NoRegisterArguments"
 		}
 		reasons = append(reasons, reason)
