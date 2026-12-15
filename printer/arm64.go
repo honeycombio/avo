@@ -3736,7 +3736,7 @@ func maddFolds(nodes []ir.Node, setflags map[int]bool) map[int]bool {
 	var pos map[int]int // node index -> CFG instruction position
 	built := false
 	// Each solve answers every query for the same product register.
-	liveByFamily := map[int][]bool{}
+	var liveByFamily [16][]bool // RAX through R15
 	deadAfter := func(addIdx, family int) bool {
 		if !built {
 			built = true
@@ -3751,15 +3751,18 @@ func maddFolds(nodes []ir.Node, setflags map[int]bool) map[int]bool {
 		if pos == nil {
 			return false
 		}
-		if live, ok := liveByFamily[family]; ok {
-			return !live[pos[addIdx]]
+		cacheable := uint(family) < uint(len(liveByFamily))
+		if cacheable && liveByFamily[family] != nil {
+			return !liveByFamily[family][pos[addIdx]]
 		}
 		live := liveOut(g, func(k int) (use, kill bool) {
 			ins := g.ins[k]
 			return readsFamily(ins, family),
 				writesFamily(ins, family) && fullyWrites(ins, family)
 		})
-		liveByFamily[family] = live
+		if cacheable {
+			liveByFamily[family] = live
+		}
 		return !live[pos[addIdx]]
 	}
 	for j := 0; j+1 < len(nodes); j++ {
@@ -3783,10 +3786,8 @@ func maddFolds(nodes []ir.Node, setflags map[int]bool) map[int]bool {
 			// Doubling, not an accumulate.
 		case y == t:
 			fold[j] = true
-		case x == t:
-			if deadAfter(j+1, t) {
-				fold[j] = true
-			}
+		case x == t && deadAfter(j+1, t):
+			fold[j] = true
 		}
 	}
 	return fold
