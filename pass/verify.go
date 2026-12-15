@@ -103,7 +103,7 @@ func VerifyLocalPointers(f *ir.File) error {
 			continue
 		}
 		for _, i := range fn.Instructions() {
-			if isCall(i) && !leaf[callee(i)] {
+			if isCall(i) && !callee(leaf, i) {
 				return fmt.Errorf("function %s: CALL %s: the program may crash during the call, because it does not know whether memory from AllocLocal holds pointers; if it holds none, use NoLocalPointers", fn.Name, i.Operands[0].Asm())
 			}
 		}

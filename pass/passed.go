@@ -134,7 +134,7 @@ func VerifyNoRegisterArguments(f *ir.File) error {
 			if !call.CallsOrJumps(i) {
 				continue
 			}
-			if rs := arguments[callee(i)]; len(rs) > 0 {
+			if rs := callee(arguments, i); len(rs) > 0 {
 				return fmt.Errorf("function %s: NoRegisterArguments: %s reads %s, which it has not written to", fn.Name, i.Operands[0].Asm(), strings.Join(rs, ", "))
 			}
 		}

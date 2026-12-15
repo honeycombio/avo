@@ -56,7 +56,7 @@ func reachedWithoutFramePointer(fn *ir.Function, internal map[functionName]bool)
 			continue
 		}
 		visited[i] = true
-		if isCall(i) && !internal[callee(i)] {
+		if isCall(i) && !callee(internal, i) {
 			return i
 		}
 		if !writesBasePointer(i) {
@@ -78,7 +78,7 @@ func callsWithinFile(f *ir.File) map[functionName]bool {
 		for _, fn := range f.Functions() {
 			name := nameOf(fn)
 			leaves := slices.ContainsFunc(fn.Instructions(), func(i *ir.Instruction) bool {
-				return call.CallsOrJumps(i) && !internal[callee(i)]
+				return call.CallsOrJumps(i) && !callee(internal, i)
 			})
 			if leaves && internal[name] {
 				delete(internal, name)
@@ -96,33 +96,48 @@ func isCall(i *ir.Instruction) bool { return i.Opcode == "CALL" }
 type functionName struct {
 	name     string
 	internal bool
-	external bool
+	abi0     bool
 }
 
 func nameOf(fn *ir.Function) functionName {
 	if name, ok := strings.CutSuffix(fn.Name, "<>"); ok {
 		return functionName{name: name, internal: true}
 	}
-	return functionName{name: strings.TrimSuffix(fn.Name, "<ABI0>"), internal: fn.IsInternal}
+	if fn.IsInternal {
+		return functionName{name: fn.Name, internal: true}
+	}
+	return packageName(fn.Name)
 }
 
-// callee returns the name of the function a call or jump is to.
-func callee(i *ir.Instruction) functionName {
+func packageName(s string) functionName {
+	name, abi0 := strings.CutSuffix(s, "<ABI0>")
+	return functionName{name: name, abi0: abi0}
+}
+
+// callee looks up the function a call or jump is to. Only a package
+// reference (·g) makes the ABI0 selector optional. Some generators strip
+// the package dot, so accept bare names too, but require an exact match.
+func callee[T any](functions map[functionName]T, i *ir.Instruction) T {
 	target := i.SymbolTarget()
 	if name, _, ok := call.SplitTarget(target); ok {
-		return functionName{name: name, internal: !strings.HasPrefix(target, "·")}
+		if !strings.HasPrefix(target, "·") {
+			return functions[functionName{name: name, internal: true}]
+		}
+		if v, found := functions[functionName{name: name}]; found {
+			return v
+		}
+		return functions[functionName{name: name, abi0: true}]
 	}
-	// Keep accepting bare names (some generators remove the package dot)
-	// and literal suffixes on declarations that do not lower to arm64.
 	name := strings.TrimSuffix(strings.TrimSuffix(target, "(SB)"), "+0")
 	if s, ok := strings.CutPrefix(name, "·"); ok {
 		n, local := strings.CutSuffix(s, "<>")
-		return functionName{name: n, internal: local}
+		return functions[functionName{name: n, internal: local}]
 	}
-	if name == "" || strings.ContainsAny(name, "·<>+-") {
-		return functionName{external: true}
+	if name == "" || strings.ContainsAny(name, "·+-") {
+		var zero T
+		return zero
 	}
-	return functionName{name: name}
+	return functions[packageName(name)]
 }
 
 func writesBasePointer(i *ir.Instruction) bool {

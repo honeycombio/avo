@@ -77,6 +77,10 @@ func TestVerifyBasePointer(t *testing.T) {
 			ctx.XORQ(reg.RBP, reg.RBP)
 			call(ctx, "·leaf<ABI0>")
 		}, false},
+		{"BareABI0WithoutSelectorOnDeclaration", func(ctx *build.Context) {
+			ctx.XORQ(reg.RBP, reg.RBP)
+			call(ctx, "leaf<ABI0>")
+		}, true},
 		{"ExternalABI0", func(ctx *build.Context) {
 			ctx.XORQ(reg.RBP, reg.RBP)
 			call(ctx, "·local<ABI0>")
