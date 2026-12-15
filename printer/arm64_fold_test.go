@@ -389,6 +389,21 @@ func TestARM64MADDFold(t *testing.T) {
 			reject: []string{"MADD"},
 		},
 		{
+			name: "ReuseProductRegister",
+			body: func(ctx *build.Context) {
+				ctx.IMULQ(reg.RBX, reg.RAX)
+				ctx.ADDQ(reg.RAX, reg.RCX) // only this product is dead
+				ctx.IMULQ(reg.RBX, reg.RDX)
+				ctx.ADDQ(reg.RDX, reg.RCX)
+				ctx.MOVQ(reg.RDX, reg.RAX)
+				ctx.IMULQ(reg.RBX, reg.RAX)
+				ctx.ADDQ(reg.RAX, reg.RDX)
+				ctx.ADDQ(reg.RAX, reg.RCX)
+			},
+			want:   []string{"MADD R3, R1, R0, R1", "MUL R3, R2, R2", "MUL R3, R0, R0"},
+			reject: []string{"MADD R3, R1, R2, R1", "MADD R3, R2, R0, R2"},
+		},
+		{
 			name: "AddProductLiveThroughPartialRedefinition",
 			body: func(ctx *build.Context) {
 				ctx.IMULQ(reg.RBX, reg.RAX)

@@ -3735,6 +3735,8 @@ func maddFolds(nodes []ir.Node, setflags map[int]bool) map[int]bool {
 	var g cfg
 	var pos map[int]int // node index -> CFG instruction position
 	built := false
+	// Each solve answers every query for the same product register.
+	liveByFamily := map[int][]bool{}
 	deadAfter := func(addIdx, family int) bool {
 		if !built {
 			built = true
@@ -3749,11 +3751,15 @@ func maddFolds(nodes []ir.Node, setflags map[int]bool) map[int]bool {
 		if pos == nil {
 			return false
 		}
+		if live, ok := liveByFamily[family]; ok {
+			return !live[pos[addIdx]]
+		}
 		live := liveOut(g, func(k int) (use, kill bool) {
 			ins := g.ins[k]
 			return readsFamily(ins, family),
 				writesFamily(ins, family) && fullyWrites(ins, family)
 		})
+		liveByFamily[family] = live
 		return !live[pos[addIdx]]
 	}
 	for j := 0; j+1 < len(nodes); j++ {
