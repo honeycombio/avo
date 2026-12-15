@@ -226,6 +226,14 @@ func TestARM64ABI0Twin(t *testing.T) {
 			}, "NoRegisterArguments",
 		},
 		{
+			"RegisterArgument32", "·h_bmi2(SB)", func(ctx *build.Context) { ctx.NoRegisterArguments() },
+			func(ctx *build.Context) {
+				v := ctx.GP32()
+				ctx.MOVL(reg.EAX, v)
+				ctx.ADDL(v, v)
+			}, "NoRegisterArguments",
+		},
+		{
 			"InternalArgument", "h_bmi2<>(SB)", func(ctx *build.Context) { ctx.NoRegisterArguments() },
 			func(ctx *build.Context) { ctx.ADDQ(reg.RAX, reg.RAX) }, "NoRegisterArguments",
 		},
