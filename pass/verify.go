@@ -3,8 +3,8 @@ package pass
 import (
 	"errors"
 	"fmt"
-	"slices"
 
+	"github.com/honeycombio/avo/internal/call"
 	"github.com/honeycombio/avo/ir"
 	"github.com/honeycombio/avo/operand"
 )
@@ -92,11 +92,11 @@ func VerifyMemOperands(i *ir.Instruction) error {
 // Calls of functions in this file that are NOSPLIT, and call nothing themselves,
 // are fine.
 func VerifyLocalPointers(f *ir.File) error {
-	leaf := map[string]bool{}
+	leaf := map[functionName]bool{}
 	for _, fn := range f.Functions() {
-		name := symbolName(fn.Name)
-		other, shared := leaf[name] // by an internal function
-		leaf[name] = fn.Attributes.NOSPLIT() && !slices.ContainsFunc(fn.Instructions(), callsOrJumps) && (other || !shared)
+		name := nameOf(fn)
+		other, shared := leaf[name]
+		leaf[name] = call.NoSplitLeaf(fn) && (other || !shared)
 	}
 	for _, fn := range f.Functions() {
 		if fn.LocalSize == 0 || fn.NoLocalPointers {

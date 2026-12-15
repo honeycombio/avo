@@ -152,3 +152,37 @@ func invalidatecfg(fn *ir.Function) {
 		i.Succ = nil
 	}
 }
+
+// keepArguments preserves physical register arguments across self-move
+// pruning for the arm64 printer, which can redirect a call to a twin.
+// For example, MOVQ AX, v disappears if v gets AX. The new first instruction
+// may only have v live on entry. Keep AX live too, but only if it was live
+// before pruning: a virtual register may be live across a loop instead.
+func keepArguments(prune FunctionPass) FunctionPass {
+	return func(fn *ir.Function) error {
+		entry := firstInstruction(fn)
+		if err := prune(fn); err != nil {
+			return err
+		}
+		first := firstInstruction(fn)
+		if first == nil || first == entry {
+			return nil
+		}
+		for id, mask := range first.LiveIn {
+			if id.IsVirtual() {
+				r := fn.Allocation.LookupDefault(id)
+				first.LiveIn.Add(r, mask&entry.LiveIn[r])
+			}
+		}
+		return nil
+	}
+}
+
+func firstInstruction(fn *ir.Function) *ir.Instruction {
+	for _, n := range fn.Nodes {
+		if i, ok := n.(*ir.Instruction); ok {
+			return i
+		}
+	}
+	return nil
+}
