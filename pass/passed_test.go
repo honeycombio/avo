@@ -307,26 +307,30 @@ func TestPreservedForCallers(t *testing.T) {
 			ctx.InternalFunction("h")
 			c.H(ctx)
 			ctx.RET()
-
-			f, err := ctx.Result()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := pass.Compile.Execute(f); err != nil {
-				t.Fatal(err)
-			}
-			for _, fn := range f.Functions() {
-				if fn.Name != c.Busy {
-					continue
-				}
-				for _, i := range fn.Instructions() {
-					for _, r := range i.Registers() {
-						if r.ID() == reg.RDI.ID() {
-							t.Errorf("%s: %s uses DI, which the caller needs", fn.Name, i.Opcode)
-						}
-					}
-				}
-			}
+			expectLeftAlone(t, ctx, c.Busy, reg.RDI)
 		})
+	}
+}
+
+// expectLeftAlone compiles a program and checks that the function named does not
+// use r.
+func expectLeftAlone(t *testing.T, ctx *build.Context, name string, r reg.Physical) {
+	t.Helper()
+	f, err := ctx.Result()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pass.Compile.Execute(f); err != nil {
+		t.Fatal(err)
+	}
+	for _, fn := range f.Functions() {
+		if fn.Name != name {
+			continue
+		}
+		for _, i := range fn.Instructions() {
+			if slices.ContainsFunc(i.Registers(), func(u reg.Register) bool { return u.ID() == r.ID() }) {
+				t.Errorf("%s: %s uses %s, which the caller needs", fn.Name, i.Opcode, r.Asm())
+			}
+		}
 	}
 }

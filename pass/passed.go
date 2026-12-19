@@ -59,41 +59,60 @@ func PreserveForCallers(f *ir.File) error {
 	for changes := true; changes; {
 		changes = false
 		for _, fn := range f.Functions() {
-			after := passedAfter(fn)
-			for _, i := range fn.Instructions() {
-				if !callsOrJumps(i) {
-					continue
-				}
-				g := functions[callee(i)]
-				if g == nil {
-					continue
-				}
-				var s reg.MaskSet
-				if isCall(i) {
-					s = physical(i.LiveOut)
-					s.Update(after[i])
-				} else if s = needed[fn]; s == nil {
-					continue
-				}
-				if needed[g] == nil {
-					needed[g] = reg.NewEmptyMaskSet()
-				}
-				if needed[g].Update(s) {
-					changes = true
-					for _, t := range g.Instructions() {
-						if !t.IsTerminal {
-							continue
-						}
-						if t.Passed == nil {
-							t.Passed = reg.NewEmptyMaskSet()
-						}
-						t.Passed.Update(needed[g])
-					}
-				}
+			for g, s := range keptFor(fn, functions, needed[fn]) {
+				changes = preserve(g, s, needed) || changes
 			}
 		}
 	}
 	return nil
+}
+
+// keptFor returns, for each function of the file that fn calls or jumps to, the
+// physical registers that it must leave as they are: those that fn needs after a
+// CALL to it, and those that the callers of fn need, which it jumps to with.
+func keptFor(fn *ir.Function, functions map[string]*ir.Function, needed reg.MaskSet) map[*ir.Function]reg.MaskSet {
+	after := passedAfter(fn)
+	kept := map[*ir.Function]reg.MaskSet{}
+	for _, i := range fn.Instructions() {
+		if !callsOrJumps(i) {
+			continue
+		}
+		g := functions[callee(i)]
+		if g == nil {
+			continue
+		}
+		if kept[g] == nil {
+			kept[g] = reg.NewEmptyMaskSet()
+		}
+		if isCall(i) {
+			kept[g].Update(physical(i.LiveOut))
+			kept[g].Update(after[i])
+		} else if needed != nil {
+			kept[g].Update(needed)
+		}
+	}
+	return kept
+}
+
+// preserve adds s to the registers that g must leave as they are, and to those its
+// returns and tail calls pass. It reports whether there are more of them.
+func preserve(g *ir.Function, s reg.MaskSet, needed map[*ir.Function]reg.MaskSet) bool {
+	if needed[g] == nil {
+		needed[g] = reg.NewEmptyMaskSet()
+	}
+	if !needed[g].Update(s) {
+		return false
+	}
+	for _, i := range g.Instructions() {
+		if !i.IsTerminal {
+			continue
+		}
+		if i.Passed == nil {
+			i.Passed = reg.NewEmptyMaskSet()
+		}
+		i.Passed.Update(needed[g])
+	}
+	return true
 }
 
 // VerifyNoRegisterArguments rejects functions that declare that those they call take
