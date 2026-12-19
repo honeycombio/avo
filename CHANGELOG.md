@@ -2,7 +2,9 @@
 
 Releases up to v0.6.0 are those of [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo/releases).
 
-## Unreleased
+## v0.7.3 (2026-12-19)
+
+Fixes how the passes and the `ARM64` printer treat calls to `·g<ABI0>(SB)`, and makes `ARM64` output smaller where a register is copied and then used in arithmetic. There is no new API. `ARM64` output of some generators changes, and one that printed arm64 text before may now fail with an error (see Fixed).
 
 ### Fixed
 
@@ -13,6 +15,12 @@ Releases up to v0.6.0 are those of [`mmcloughlin/avo`](https://github.com/mmclou
 ### Changed
 
 * `ARM64` output is smaller where amd64 code copies a register and then applies `ADDQ`, `SUBQ`, `ANDQ`, `ORQ` or `XORQ` (or the 32-bit forms) to the copy: the pair becomes one three-operand instruction, as shifts already did. Output is otherwise the same, and there is no new API. (#48)
+
+### Testing
+
+* `tests/arm64interp` checks the arm64 printer against an interpreter of the amd64 program and one of the arm64 text, with and without stack-slot promotion, and fails on any difference. A self-test makes sure that it notices a changed instruction. It covers straight-line code only. (#50)
+* Before this release, 100,000 random programs for `CALL` on arm64 and 200,000 for AVX-512 masks ran without a difference, and so did 132,000 random arm64 programs on real hardware, 36,000 of them on the final version of the arithmetic fold. (#48)
+* The `packages` workflow shows the arithmetic fold changing the generated code of `minio/minlz`, `pierrec/lz4`, `klauspost/compress` (`zstd`, `huff0`, `s2`) and `dgryski/go-metro`, by removing register copies only. All other projects are unchanged. No benchmarks were run: a register copy is often free on modern cores, so the output is smaller but not necessarily faster. (#48)
 
 ## v0.7.2 (2026-12-19)
 
