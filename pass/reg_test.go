@@ -535,6 +535,8 @@ func TestVerifyLocalPointers(t *testing.T) {
 		{"Declared", 8, true, "·other(SB)", 0, false, false},
 		{"NoLocals", 0, false, "·other(SB)", 0, false, false},
 		{"Leaf", 8, false, "·inner(SB)", attr.NOSPLIT, false, false},
+		{"LeafABI0", 8, false, "·inner<ABI0>(SB)", attr.NOSPLIT, false, false},
+		{"LeafABI0ZeroOffset", 8, false, "·inner<ABI0>+0(SB)", attr.NOSPLIT, false, false},
 		{"LeafThatMaySplit", 8, false, "·inner(SB)", 0, false, true},
 		{"NotLeaf", 8, false, "·inner(SB)", attr.NOSPLIT, true, true},
 	}

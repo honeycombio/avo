@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/honeycombio/avo/internal/call"
 	"github.com/honeycombio/avo/ir"
 	"github.com/honeycombio/avo/operand"
 	"github.com/honeycombio/avo/reg"
@@ -30,9 +31,9 @@ import (
 func VerifyBasePointer(f *ir.File) error {
 	internal := callsWithinFile(f)
 	for _, fn := range f.Functions() {
-		if call := reachedWithoutFramePointer(fn, internal); call != nil {
+		if i := reachedWithoutFramePointer(fn, internal); i != nil {
 			return fmt.Errorf("function %s: CALL %s: BP may not hold the frame pointer, which a Go function needs; save it to memory from AllocLocal before overwriting it, again after each CALL, and load it before the next",
-				fn.Name, call.Operands[0].Asm())
+				fn.Name, i.Operands[0].Asm())
 		}
 	}
 	return nil
@@ -40,7 +41,7 @@ func VerifyBasePointer(f *ir.File) error {
 
 // reachedWithoutFramePointer returns a call to a function that is not in
 // internal, which a value written to the base pointer register in fn may reach.
-func reachedWithoutFramePointer(fn *ir.Function, internal map[string]bool) *ir.Instruction {
+func reachedWithoutFramePointer(fn *ir.Function, internal map[functionName]bool) *ir.Instruction {
 	var visit []*ir.Instruction
 	for _, i := range fn.Instructions() {
 		if writesBasePointer(i) && !restoresBasePointer(i) {
@@ -55,7 +56,7 @@ func reachedWithoutFramePointer(fn *ir.Function, internal map[string]bool) *ir.I
 			continue
 		}
 		visited[i] = true
-		if isCall(i) && !internal[callee(i)] {
+		if isCall(i) && !callee(internal, i) {
 			return i
 		}
 		if !writesBasePointer(i) {
@@ -67,17 +68,17 @@ func reachedWithoutFramePointer(fn *ir.Function, internal map[string]bool) *ir.I
 
 // callsWithinFile returns the names of the functions in f that call none outside
 // of it, directly or through others.
-func callsWithinFile(f *ir.File) map[string]bool {
-	internal := map[string]bool{}
+func callsWithinFile(f *ir.File) map[functionName]bool {
+	internal := map[functionName]bool{}
 	for _, fn := range f.Functions() {
-		internal[symbolName(fn.Name)] = true
+		internal[nameOf(fn)] = true
 	}
 	for changed := true; changed; {
 		changed = false
 		for _, fn := range f.Functions() {
-			name := symbolName(fn.Name)
+			name := nameOf(fn)
 			leaves := slices.ContainsFunc(fn.Instructions(), func(i *ir.Instruction) bool {
-				return callsOrJumps(i) && !internal[callee(i)]
+				return call.CallsOrJumps(i) && !callee(internal, i)
 			})
 			if leaves && internal[name] {
 				delete(internal, name)
@@ -90,28 +91,53 @@ func callsWithinFile(f *ir.File) map[string]bool {
 
 func isCall(i *ir.Instruction) bool { return i.Opcode == "CALL" }
 
-// callsOrJumps reports whether i runs another function, after which that returns
-// here or to the caller.
-func callsOrJumps(i *ir.Instruction) bool { return isCall(i) || i.IsTailCall() }
-
-// callee returns the name of the function that a call or jump is to, or an empty string
-// if it is not to the start of a symbol.
-func callee(i *ir.Instruction) string {
-	target, ok := i.Operands[0].(operand.LabelRef)
-	if !ok {
-		return ""
-	}
-	name, ok := strings.CutSuffix(string(target), "(SB)")
-	if !ok {
-		return ""
-	}
-	return symbolName(strings.TrimSuffix(name, "+0"))
+// Package symbols ·f and ·f<ABI0> name the same function, but neither
+// can refer to the file-local f<>. Keep that distinction at every call.
+type functionName struct {
+	name     string
+	internal bool
+	abi0     bool
 }
 
-// symbolName returns the name of a symbol without what marks it as one of this
-// package or file.
-func symbolName(s string) string {
-	return strings.TrimSuffix(strings.TrimPrefix(s, "·"), "<>")
+func nameOf(fn *ir.Function) functionName {
+	if name, ok := strings.CutSuffix(fn.Name, "<>"); ok {
+		return functionName{name: name, internal: true}
+	}
+	if fn.IsInternal {
+		return functionName{name: fn.Name, internal: true}
+	}
+	return packageName(fn.Name)
+}
+
+func packageName(s string) functionName {
+	name, abi0 := strings.CutSuffix(s, "<ABI0>")
+	return functionName{name: name, abi0: abi0}
+}
+
+// callee looks up the function a call or jump is to. Only a package
+// reference (·g) makes the ABI0 selector optional. Some generators strip
+// the package dot, so accept bare names too, but require an exact match.
+func callee[T any](functions map[functionName]T, i *ir.Instruction) T {
+	target := i.SymbolTarget()
+	if name, _, ok := call.SplitTarget(target); ok {
+		if !strings.HasPrefix(target, "·") {
+			return functions[functionName{name: name, internal: true}]
+		}
+		if v, found := functions[functionName{name: name}]; found {
+			return v
+		}
+		return functions[functionName{name: name, abi0: true}]
+	}
+	name := strings.TrimSuffix(strings.TrimSuffix(target, "(SB)"), "+0")
+	if s, ok := strings.CutPrefix(name, "·"); ok {
+		n, local := strings.CutSuffix(s, "<>")
+		return functions[functionName{name: n, internal: local}]
+	}
+	if name == "" || strings.ContainsAny(name, "·+-") {
+		var zero T
+		return zero
+	}
+	return functions[packageName(name)]
 }
 
 func writesBasePointer(i *ir.Instruction) bool {

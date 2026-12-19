@@ -184,6 +184,55 @@ func TestNoRegisterArgumentsErrors(t *testing.T) {
 	}
 }
 
+func TestNoRegisterArgumentsABI0(t *testing.T) {
+	const target = operand.LabelRef("·g<ABI0>(SB)")
+	for _, c := range []struct {
+		Name string
+		Call func(*build.Context)
+	}{
+		{"Call", func(ctx *build.Context) { ctx.CALL(target); ctx.RET() }},
+		{"TailCall", func(ctx *build.Context) { ctx.JMP(target) }},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			ctx := build.NewContext()
+			ctx.Function("f")
+			ctx.NoRegisterArguments()
+			c.Call(ctx)
+			ctx.Function("g")
+			ctx.ADDQ(reg.RAX, reg.RAX)
+			ctx.RET()
+			expectCompileError(t, ctx, "function f: NoRegisterArguments: ·g<ABI0>(SB) reads AX, which it has not written to")
+		})
+	}
+}
+
+func TestBareABISelector(t *testing.T) {
+	for _, name := range []string{"g<ABI0>", "g<ABIInternal>"} {
+		target := operand.LabelRef(name + "(SB)")
+		t.Run(name+"/RegisterArgument", func(t *testing.T) {
+			ctx := build.NewContext()
+			ctx.Function("f")
+			ctx.NoRegisterArguments()
+			ctx.CALL(target)
+			ctx.RET()
+			ctx.Function(name)
+			ctx.ADDQ(reg.RAX, reg.RAX)
+			ctx.RET()
+			expectCompileError(t, ctx, "function f: NoRegisterArguments: "+target.Asm()+" reads AX, which it has not written to")
+		})
+		t.Run(name+"/Leaf", func(t *testing.T) {
+			ctx := build.NewContext()
+			ctx.Function("f")
+			ctx.XORQ(reg.RBP, reg.RBP)
+			ctx.CALL(target)
+			ctx.RET()
+			ctx.Function(name)
+			ctx.RET()
+			expectCompileError(t, ctx, "")
+		})
+	}
+}
+
 // TestAllocationErrorNamesPassedRegisters checks that the author learns which
 // registers are not available, and what to do about it.
 func TestAllocationErrorNamesPassedRegisters(t *testing.T) {
