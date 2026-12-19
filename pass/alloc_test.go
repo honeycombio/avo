@@ -96,3 +96,40 @@ func TestAllocatorPriority(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkAllocator(b *testing.B) {
+	c := reg.NewCollection()
+	var vs [256]reg.ID
+	for i := range vs {
+		vs[i] = c.GP64().ID()
+	}
+	for b.Loop() {
+		a, err := NewAllocatorForKind(reg.KindGP)
+		if err != nil {
+			b.Fatal(err)
+		}
+		// Keep a sliding window of registers live.
+		for i, v := range vs {
+			for _, w := range vs[max(0, i-6):i] {
+				a.AddInterference(v, w)
+			}
+		}
+		if _, err := a.Allocate(); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestAllocatorSelfInterference(t *testing.T) {
+	a, err := NewAllocatorForKind(reg.KindGP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := reg.NewCollection().GP64().ID()
+	a.AddInterference(v, v)
+	for range 2 {
+		if _, err := a.Allocate(); err == nil {
+			t.Fatal("expected allocation error")
+		}
+	}
+}
