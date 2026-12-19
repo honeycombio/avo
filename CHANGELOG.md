@@ -2,7 +2,7 @@
 
 Releases up to v0.6.0 are those of [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo/releases).
 
-## v0.8.0 (2026-12-19)
+## v0.7.2 (2026-12-19)
 
 Requires Go 1.26 or later, and rejects `ARM64` text that reads flags it did not set. Other generated code does not change.
 
