@@ -2,6 +2,14 @@
 
 Releases up to v0.6.0 are those of [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo/releases).
 
+## Unreleased
+
+### Fixed
+
+* A call or jump to `·g<ABI0>(SB)` or `·g<ABI0>+0(SB)` was not matched with the function `g` of the file by the passes, which looked up `g<ABI0>`. With `NoRegisterArguments`, a `g` that reads AX on entry was not detected, and a valid call of a leaf was rejected after a write to BP or in a function with locals. Bare `g<ABI0>(SB)` and `g<ABIInternal>(SB)` still match the function declared with exactly that name. (#46)
+* On arm64, when the printer replaces a function by its generic or BMI2 twin, it now checks calls to it against the twin: a register argument that the twin reads is an error with `NoRegisterArguments`, and for a caller with locals, the twin must be a `NOSPLIT` leaf, or the caller must use `NoLocalPointers`. Until now only the function that was named was checked. A generator that printed arm64 text before may now fail with an error. (#46)
+* A register argument is now kept live on entry when pruning a self-move such as `MOVQ AX, v` removes the first instruction. (#46)
+
 ## v0.7.2 (2026-12-19)
 
 Requires Go 1.26 or later, and rejects `ARM64` text that reads flags it did not set. Other generated code does not change.

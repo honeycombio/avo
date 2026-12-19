@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/honeycombio/avo/internal/call"
 	"github.com/honeycombio/avo/ir"
 	"github.com/honeycombio/avo/reg"
 )
@@ -46,7 +47,7 @@ func readByOthers(ins *ir.Instruction) bool {
 }
 
 // checkCalls reports whether the calls in f, if any, can be lowered.
-func checkCalls(f *ir.Function) error {
+func (p *arm64) checkCalls(f *ir.Function) error {
 	for _, i := range f.Instructions() {
 		if i.Opcode != "CALL" && !i.IsTailCall() {
 			continue
@@ -55,9 +56,28 @@ func checkCalls(f *ir.Function) error {
 		if err == nil && i.Opcode == "CALL" {
 			err = checkCall(f, i)
 		}
+		if err == nil {
+			err = p.checkTwin(f, i)
+		}
 		if err != nil {
 			return fmt.Errorf("arm64: %s: %s %s: %w", f.Name, i.Opcode, i.Operands[0].Asm(), err)
 		}
+	}
+	return nil
+}
+
+// checkTwin checks a redirected call against the function that will
+// actually run. The passes checked the named one.
+func (p *arm64) checkTwin(f *ir.Function, i *ir.Instruction) error {
+	name, _, e := p.resolveTarget(i.SymbolTarget())
+	if e.fn == nil || e.fn.Name == name {
+		return nil
+	}
+	if f.NoRegisterArguments && len(e.arguments) > 0 {
+		return fmt.Errorf("NoRegisterArguments: twin %s reads %s on entry", e.fn.Name, strings.Join(e.arguments, ", "))
+	}
+	if i.Opcode == "CALL" && f.LocalSize != 0 && !f.NoLocalPointers && !e.leaf {
+		return fmt.Errorf("twin %s is not a NOSPLIT leaf; use NoLocalPointers if the locals hold no pointers", e.fn.Name)
 	}
 	return nil
 }
@@ -129,31 +149,21 @@ func liveRegisters(s reg.MaskSet, a reg.Allocation) []string {
 // printed are called by the names they were given on arm64, and those skipped in
 // favor of a twin by the twin's.
 func (p *arm64) callTarget(target string) string {
-	name, rest, ok := splitTarget(target)
-	if fn := p.defined[name]; ok && fn != nil && fn.IsInternal == !strings.HasPrefix(target, dot) {
-		return renamed(fn, p.names[fn.Name]).Symbol() + rest
+	_, rest, e := p.resolveTarget(target)
+	if e.fn == nil {
+		return target
 	}
-	return target
+	return renamed(e.fn, p.names[e.fn.Name]).Symbol() + rest
 }
 
-// splitTarget splits a symbol into the name that avo has for such a function and
-// what follows: "(SB)", perhaps after an ABI or a zero offset. It must be of this
-// package, or be an internal function, which is local to the file.
-func splitTarget(target string) (name, rest string, ok bool) {
-	s, ok := strings.CutPrefix(target, dot)
-	if !ok {
-		name, rest, ok = strings.Cut(target, "<>")
-		return name, rest, ok && (rest == "(SB)" || rest == "+0(SB)")
+// resolveTarget returns the name called, the suffix to preserve and the
+// function emitted for it, if the symbol belongs to this file.
+func (p *arm64) resolveTarget(target string) (string, string, emittedFunction) {
+	name, rest, ok := call.SplitTarget(target)
+	if e := p.defined[name]; ok && e.fn != nil && e.fn.IsInternal == !strings.HasPrefix(target, dot) {
+		return name, rest, e
 	}
-	end := strings.IndexAny(s, "<+(")
-	if end < 0 {
-		return "", "", false
-	}
-	switch rest = s[end:]; rest {
-	case "(SB)", "+0(SB)", "<ABI0>(SB)":
-		return s[:end], rest, true
-	}
-	return "", "", false
+	return "", "", emittedFunction{}
 }
 
 // Promoted stack slots and calls.

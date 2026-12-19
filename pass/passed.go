@@ -2,9 +2,9 @@ package pass
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
+	"github.com/honeycombio/avo/internal/call"
 	"github.com/honeycombio/avo/ir"
 	"github.com/honeycombio/avo/reg"
 )
@@ -26,13 +26,13 @@ func passRegisters(fn *ir.Function) {
 	}
 	// Generators also remove the dot from the names of functions in the output.
 	internal := fn.IsInternal || strings.HasSuffix(fn.Name, "<>")
-	entry := physical(is[0].LiveIn)
+	entry := call.Physical(is[0].LiveIn)
 	for _, i := range is {
 		i.Passed = nil
-		arguments := callsOrJumps(i) && !fn.NoRegisterArguments
+		arguments := call.CallsOrJumps(i) && !fn.NoRegisterArguments
 		results := i.IsTerminal && !i.IsTailCall() && internal
 		if arguments || results {
-			i.Passed = physical(i.Defined)
+			i.Passed = call.Physical(i.Defined)
 			i.Passed.Update(entry)
 		}
 	}
@@ -51,9 +51,9 @@ func passRegisters(fn *ir.Function) {
 //
 // It requires liveness.
 func PreserveForCallers(f *ir.File) error {
-	functions := map[string]*ir.Function{}
+	functions := map[functionName]*ir.Function{}
 	for _, fn := range f.Functions() {
-		functions[symbolName(fn.Name)] = fn
+		functions[nameOf(fn)] = fn
 	}
 	needed := map[*ir.Function]reg.MaskSet{}
 	for changes := true; changes; {
@@ -70,14 +70,14 @@ func PreserveForCallers(f *ir.File) error {
 // keptFor returns, for each function of the file that fn calls or jumps to, the
 // physical registers that it must leave as they are: those that fn needs after a
 // CALL to it, and those that the callers of fn need, which it jumps to with.
-func keptFor(fn *ir.Function, functions map[string]*ir.Function, needed reg.MaskSet) map[*ir.Function]reg.MaskSet {
+func keptFor(fn *ir.Function, functions map[functionName]*ir.Function, needed reg.MaskSet) map[*ir.Function]reg.MaskSet {
 	after := passedAfter(fn)
 	kept := map[*ir.Function]reg.MaskSet{}
 	for _, i := range fn.Instructions() {
-		if !callsOrJumps(i) {
+		if !call.CallsOrJumps(i) {
 			continue
 		}
-		g := functions[callee(i)]
+		g := callee(functions, i)
 		if g == nil {
 			continue
 		}
@@ -85,7 +85,7 @@ func keptFor(fn *ir.Function, functions map[string]*ir.Function, needed reg.Mask
 			kept[g] = reg.NewEmptyMaskSet()
 		}
 		if isCall(i) {
-			kept[g].Update(physical(i.LiveOut))
+			kept[g].Update(call.Physical(i.LiveOut))
 			kept[g].Update(after[i])
 		} else if needed != nil {
 			kept[g].Update(needed)
@@ -120,10 +120,10 @@ func preserve(g *ir.Function, s reg.MaskSet, needed map[*ir.Function]reg.MaskSet
 //
 // It requires liveness.
 func VerifyNoRegisterArguments(f *ir.File) error {
-	arguments := map[string][]string{}
+	arguments := map[functionName][]string{}
 	for _, fn := range f.Functions() {
 		if is := fn.Instructions(); len(is) > 0 {
-			arguments[symbolName(fn.Name)] = allocatable(is[0].LiveIn)
+			arguments[nameOf(fn)] = call.Allocatable(is[0].LiveIn)
 		}
 	}
 	for _, fn := range f.Functions() {
@@ -131,40 +131,15 @@ func VerifyNoRegisterArguments(f *ir.File) error {
 			continue
 		}
 		for _, i := range fn.Instructions() {
-			if !callsOrJumps(i) {
+			if !call.CallsOrJumps(i) {
 				continue
 			}
-			if rs := arguments[callee(i)]; len(rs) > 0 {
+			if rs := callee(arguments, i); len(rs) > 0 {
 				return fmt.Errorf("function %s: NoRegisterArguments: %s reads %s, which it has not written to", fn.Name, i.Operands[0].Asm(), strings.Join(rs, ", "))
 			}
 		}
 	}
 	return nil
-}
-
-// allocatable returns the names of the physical registers in s that virtual ones can
-// be allocated to in functions with a CALL, in order.
-func allocatable(s reg.MaskSet) []string {
-	var ids []reg.ID
-	for id := range physical(s) {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	var names []string
-	for _, id := range ids {
-		f := reg.FamilyOfKind(id.Kind())
-		if f == nil {
-			continue // a pseudo register
-		}
-		spec := reg.S64
-		if id.Kind() == reg.KindVector {
-			spec = reg.S128
-		}
-		if r := f.Lookup(id.Index(), spec); r != nil && r.Info()&(reg.Restricted|reg.BasePointer) == 0 {
-			names = append(names, r.Asm())
-		}
-	}
-	return names
 }
 
 // passedAfter returns, for each instruction, the registers that hold values after
@@ -193,15 +168,4 @@ func passedAfter(fn *ir.Function) map[*ir.Instruction]reg.MaskSet {
 		}
 	}
 	return after
-}
-
-// physical returns the physical registers in s.
-func physical(s reg.MaskSet) reg.MaskSet {
-	p := reg.NewEmptyMaskSet()
-	for id, mask := range s {
-		if id.IsPhysical() {
-			p.Add(id, mask)
-		}
-	}
-	return p
 }

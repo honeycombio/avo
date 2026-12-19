@@ -73,6 +73,22 @@ func TestVerifyBasePointer(t *testing.T) {
 			call(ctx, "local<>")
 			call(ctx, "·f")
 		}, false},
+		{"LeafABI0", func(ctx *build.Context) {
+			ctx.XORQ(reg.RBP, reg.RBP)
+			call(ctx, "·leaf<ABI0>")
+		}, false},
+		{"BareABI0WithoutSelectorOnDeclaration", func(ctx *build.Context) {
+			ctx.XORQ(reg.RBP, reg.RBP)
+			call(ctx, "leaf<ABI0>")
+		}, true},
+		{"ExternalABI0", func(ctx *build.Context) {
+			ctx.XORQ(reg.RBP, reg.RBP)
+			call(ctx, "·local<ABI0>")
+		}, true},
+		{"ABI0CallsOther", func(ctx *build.Context) {
+			ctx.XORQ(reg.RBP, reg.RBP)
+			call(ctx, "·callsPackage<ABI0>")
+		}, true},
 		{"InFileCallsOther", func(ctx *build.Context) {
 			ctx.XORQ(reg.RBP, reg.RBP)
 			call(ctx, "·callsCallsOther")
@@ -100,6 +116,7 @@ func TestVerifyBasePointer(t *testing.T) {
 				{"leaf", ""},
 				{"local<>", ""},
 				{"callsLeaf", "·leaf"},
+				{"callsPackage", "·local"}, // not local<>
 				// before what it calls, so that it takes more than one look at each
 				{"callsCallsOther", "·callsOther"},
 				{"callsOther", "·other"},
