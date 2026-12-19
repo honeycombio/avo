@@ -482,7 +482,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: klauspost/compress
-          ref: b2f84ef9461aa8e944dfe8c6a9d6494a419de451
+          ref: fe19fefe751f32797ffc6cb29c730be3b1b06197
           path: compress
           persist-credentials: false
       - name: Avo Module Replacement
@@ -536,7 +536,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: klauspost/compress
-          ref: b2f84ef9461aa8e944dfe8c6a9d6494a419de451
+          ref: fe19fefe751f32797ffc6cb29c730be3b1b06197
           path: compress
           persist-credentials: false
       - name: Avo Module Replacement
@@ -590,7 +590,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: klauspost/compress
-          ref: b2f84ef9461aa8e944dfe8c6a9d6494a419de451
+          ref: fe19fefe751f32797ffc6cb29c730be3b1b06197
           path: compress
           persist-credentials: false
       - name: Avo Module Replacement
@@ -644,7 +644,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: klauspost/compress
-          ref: b2f84ef9461aa8e944dfe8c6a9d6494a419de451
+          ref: fe19fefe751f32797ffc6cb29c730be3b1b06197
           path: compress
           persist-credentials: false
       - name: Avo Module Replacement
@@ -698,7 +698,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: klauspost/compress
-          ref: b2f84ef9461aa8e944dfe8c6a9d6494a419de451
+          ref: fe19fefe751f32797ffc6cb29c730be3b1b06197
           path: compress
           persist-credentials: false
       - name: Avo Module Replacement
@@ -752,7 +752,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: klauspost/compress
-          ref: b2f84ef9461aa8e944dfe8c6a9d6494a419de451
+          ref: fe19fefe751f32797ffc6cb29c730be3b1b06197
           path: compress
           persist-credentials: false
       - name: Avo Module Replacement

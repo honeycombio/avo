@@ -222,7 +222,7 @@
                 "stars": 5753
             },
             "default_branch": "master",
-            "version": "b2f84ef9461aa8e944dfe8c6a9d6494a419de451",
+            "version": "fe19fefe751f32797ffc6cb29c730be3b1b06197",
             "packages": [
                 {
                     "pkg": "huff0",
