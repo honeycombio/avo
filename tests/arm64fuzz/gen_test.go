@@ -697,7 +697,7 @@ func (p *program) arithOnCopy(a, b, t reg.GPPhysical, maybe func()) {
 		}
 	}
 	var src operand.Op
-	switch k := p.rand.Intn(7); {
+	switch k := p.rand.Intn(8); {
 	case k == 0:
 		src = t
 	case k == 1:
@@ -708,6 +708,8 @@ func (p *program) arithOnCopy(a, b, t reg.GPPhysical, maybe func()) {
 		src = p.anySlot()
 	case k == 4 && useMem:
 		src = operand.Mem{Base: t, Disp: p.rand.Intn(32) &^ 7}
+	case k == 5:
+		src = operand.Mem{Base: gp[p.base], Disp: p.rand.Intn(32) &^ 7} // a source the fold may take
 	default:
 		src = b
 	}
