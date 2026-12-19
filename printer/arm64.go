@@ -867,9 +867,10 @@ func (p *arm64) function(f *ir.Function, twins map[string]twinPair) {
 		a.vecPair = nil
 	}
 	p.slotReg = p.stackSlotPromotions(f)
-	groups := a.foldGroups(nodes)
 	p.calls = callsFor(nodes, p.slotReg)
-	p.coalesce = coalesceSlots(nodes, p.slotReg, p.calls, groups)
+	p.coalesce = coalesceSlots(nodes, p.slotReg, p.calls, a.foldGroups(nodes))
+	a.acceptArith(p.coalesce)
+	groups := a.foldGroups(nodes) // now with the arithmetic folds, which have no entries
 	if err := validateCoalesce(nodes, p.slotReg, p.calls, p.coalesce, groups); err != nil {
 		panic(fmt.Sprintf("arm64: %s: stack-slot promotion failed validation: %v", f.Name, err))
 	}
@@ -920,6 +921,10 @@ type functionAnalysis struct {
 	dropped     map[int]bool
 	setFull     map[int]bool
 	madd        map[int]bool
+
+	// arith holds the arithmetic source folds that coalescing may still
+	// refuse, keyed by the node of the operation (see acceptArith).
+	arith map[int]arithFold
 }
 
 func analyzeFunction(nodes []ir.Node) functionAnalysis {
@@ -933,7 +938,7 @@ func analyzeFunction(nodes []ir.Node) functionAnalysis {
 		fusedBranch[f.branch] = true
 	}
 	madd := maddFolds(nodes, setflags)
-	shifts, dropped := shiftFolds(nodes, madd)
+	shifts, dropped, arith := shiftFolds(nodes, madd)
 	return functionAnalysis{
 		madd:        madd,
 		setflags:    setflags,
@@ -944,7 +949,27 @@ func analyzeFunction(nodes []ir.Node) functionAnalysis {
 		vecPair:     vecPairFold(nodes),
 		shifts:      shifts,
 		dropped:     dropped,
+		arith:       arith,
 		setFull:     setccFolds(nodes, setflags, dropped),
+	}
+}
+
+// acceptArith applies the arithmetic source folds that the coalescing plan
+// leaves alone, and drops the rest, which then lower as they did without the
+// fold: the copy stays and the plan applies to it as planned. A fold reads the
+// copy's source at the operation, so it needs the names of the copy and of
+// the operation to be the ones analysis chose, which a plan entry at either
+// would change. The plan was made without the fold, so a fold that is accepted
+// changes nothing it relied on: promoted slots' registers are never ones that
+// x86 registers map to, so no renamed web can hold the copy's source or
+// destination.
+func (a functionAnalysis) acceptArith(plan coalescePlan) {
+	for k, f := range a.arith {
+		if len(plan[f.copy]) != 0 || len(plan[k]) != 0 {
+			continue
+		}
+		a.dropped[f.copy] = true
+		a.shifts[k] = shiftFold{src: f.src}
 	}
 }
 
@@ -3943,6 +3968,13 @@ func (p *arm64) emitVecPairFold(first, second *ir.Instruction) {
 // 32 or 64 bits wide and unconditional (see fullyWrites): x86 keeps the rest
 // of RCX under a write to CL or CX.
 
+// arithFold is an arithmetic source fold that coalescing may still refuse (see
+// acceptArith): the copy's node and the arm64 name of the copy's source.
+type arithFold struct {
+	copy int
+	src  string
+}
+
 // shiftFold is the operand rewrite shiftFolds decided for one shift: the arm64
 // register to read as the count and/or as the source instead of the copy the
 // x86 program made. Either may be empty.
@@ -4090,24 +4122,24 @@ const rcx = 1
 // Ra is not written in between. The instruction then reads Ra as its source and
 // writes Rb, and the copy is dropped: it was the only reader of the copy, and
 // it overwrites Rb with the same value x86 computes. This is how x86's
-// two-address "MOVQ a, d; SUBQ b, d" becomes arm64's "SUB b, a, d". An
-// arithmetic instruction whose own source mentions Rb (including as the base or
-// index of a memory operand) reads the copy, so it is refused, as is an ADDQ
-// that maddFolds has fused into a MADD.
+// two-address "MOVQ a, d; SUBQ b, d" becomes arm64's "SUB b, a, d". When the
+// shift's count is CL and Rb is RCX the count would alias the dropped copy, so
+// that shape is refused. An arithmetic instruction whose own source mentions Rb
+// (including as the base or index of a memory operand) reads the copy, so it is
+// refused too, as is an ADDQ that maddFolds has fused into a MADD.
 //
-// Like the other folds, this leaves the nodes it rewrites out of stack-slot
-// coalescing (see foldGroups), since the instruction now reads Ra later than
-// the copy did. A copy of a register loaded from a promoted slot therefore
-// keeps the move out of the slot's register that coalescing would have
-// removed. When the shift's count is CL and Rb is
-// RCX the count would alias the dropped copy, so that shape is refused.
+// Unlike the shift folds, the arithmetic one yields to stack-slot coalescing:
+// shiftFolds only finds the candidates, and acceptArith applies those that the
+// plan, made without them, leaves alone. A pair that the plan renames lowers
+// as it did before the fold existed, so the fold never costs a move.
 //
-// Both folds only ever remove a MOVQ and change which register a shift reads;
-// nothing is reordered, so the flag analyses, which key on node index, are
-// unaffected, and a MOVQ never produces flags.
-func shiftFolds(nodes []ir.Node, madd map[int]bool) (map[int]shiftFold, map[int]bool) {
+// Both folds only ever remove a MOVQ and change which register an instruction
+// reads; nothing is reordered, so the flag analyses, which key on node index,
+// are unaffected, and a MOVQ never produces flags.
+func shiftFolds(nodes []ir.Node, madd map[int]bool) (map[int]shiftFold, map[int]bool, map[int]arithFold) {
 	folds := make(map[int]shiftFold)
 	dropped := make(map[int]bool)
+	arith := make(map[int]arithFold)
 	// next returns the index of the next instruction after k in the same
 	// straight-line run, or -1 at a label or the end of the function.
 	next := func(k int) int {
@@ -4144,14 +4176,18 @@ func shiftFolds(nodes []ir.Node, madd map[int]bool) (map[int]shiftFold, map[int]
 			// Not a count copy; it may still be the source of a shift with
 			// an immediate count, which the source fold handles.
 		}
-		if k, s := sourceFold(nodes, next, madd, j, src, dst); k >= 0 {
+		if k, s, isArith := sourceFold(nodes, next, madd, j, src, dst); k >= 0 {
+			if isArith {
+				arith[k] = arithFold{copy: j, src: s}
+				continue
+			}
 			f := folds[k]
 			f.src = s
 			folds[k] = f
 			dropped[j] = true
 		}
 	}
-	return folds, dropped
+	return folds, dropped, arith
 }
 
 // countFold checks the count-fold conditions from the "MOVQ Rs, CX" at node j
@@ -4204,32 +4240,32 @@ func countFold(nodes []ir.Node, next func(int) int, j, src int) (int, string) {
 }
 
 // sourceFold checks the source-fold conditions from the "MOVQ Ra, Rb" at node
-// j (see shiftFolds) and returns the shift's node index and the arm64 name of
-// Ra, or -1.
-func sourceFold(nodes []ir.Node, next func(int) int, madd map[int]bool, j, src, dst int) (int, string) {
+// j (see shiftFolds) and returns the node index of the shift or arithmetic
+// instruction, the arm64 name of Ra, and whether it is arithmetic, or -1.
+func sourceFold(nodes []ir.Node, next func(int) int, madd map[int]bool, j, src, dst int) (int, string, bool) {
 	for k := next(j); k >= 0; k = next(k) {
 		ins, ok := nodes[k].(*ir.Instruction)
 		if !ok {
 			panic("arm64: next() guarantees an instruction index")
 		}
 		if endsBlock(ins) {
-			return -1, ""
+			return -1, "", false
 		}
 		if isTwoOperandShift(ins) && regFamily(ins.Operands[1]) == dst {
 			if regFamily(ins.Operands[0]) == dst {
-				return -1, "" // count in CL, destination RCX: the count aliases the copy
+				return -1, "", false // count in CL, destination RCX: the count aliases the copy
 			}
-			return k, rename(nodes[j].(*ir.Instruction).Operands[0].(reg.Register))
+			return k, rename(nodes[j].(*ir.Instruction).Operands[0].(reg.Register)), false
 		}
 		if isTwoOperandArith(ins) && regFamily(ins.Operands[1]) == dst &&
 			!operandUsesFamily(ins.Operands[0], dst) && !madd[k-1] {
-			return k, rename(nodes[j].(*ir.Instruction).Operands[0].(reg.Register))
+			return k, rename(nodes[j].(*ir.Instruction).Operands[0].(reg.Register)), true
 		}
 		if readsFamily(ins, dst) || writesFamily(ins, dst) || writesFamily(ins, src) {
-			return -1, ""
+			return -1, "", false
 		}
 	}
-	return -1, ""
+	return -1, "", false
 }
 
 // setccFolds finds "zero r; ...; SETcc r8" runs where the SETcc's full-width

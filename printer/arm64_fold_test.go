@@ -350,6 +350,51 @@ func TestARM64ArithSourceFold(t *testing.T) {
 	})
 }
 
+// TestARM64ArithSourceFoldCoalescing covers the arithmetic source fold with
+// stack-slot promotion (see acceptArith): a fold is applied only where the
+// coalescing plan leaves its nodes alone, so the output is never worse than
+// without the fold.
+func TestARM64ArithSourceFoldCoalescing(t *testing.T) {
+	cfg := printer.NewGoRunConfig()
+	cfg.ARM64PromoteStackSlots = true
+	t.Run("RefusedWhereCoalescingRemovesTheCopy", func(t *testing.T) {
+		// Load a slot, copy it, add and store back: coalescing renames all
+		// of it to the slot's register, which needs no move.
+		ctx := build.NewContext()
+		ctx.Function("f")
+		s := ctx.AllocLocal(8)
+		ctx.Label("loop")
+		ctx.MOVQ(s, reg.RAX)
+		ctx.MOVQ(reg.RAX, reg.RDX)
+		ctx.ADDQ(reg.RBX, reg.RDX)
+		ctx.MOVQ(reg.RDX, s)
+		ctx.DECQ(reg.RBX)
+		ctx.JNE(operand.LabelRef("loop"))
+		ctx.RET()
+		out, err := printCompiledARM64(t, ctx, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectLines(t, out, []string{"ADD R3, R19, R19"}, []string{"MOVD R19, R0", "MOVD R2, R19"})
+	})
+	t.Run("FoldedWhereNothingIsRenamed", func(t *testing.T) {
+		// A promoted slot is in use elsewhere, but the copy is of plain registers.
+		ctx := build.NewContext()
+		ctx.Function("f")
+		s := ctx.AllocLocal(8)
+		ctx.MOVQ(reg.R9, s)
+		ctx.MOVQ(reg.R9, reg.RBX)
+		ctx.SUBQ(reg.RDX, reg.RBX)
+		ctx.MOVQ(s, reg.RSI)
+		ctx.RET()
+		out, err := printCompiledARM64(t, ctx, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectLines(t, out, []string{"SUB R2, R8, R3"}, []string{"MOVD R8, R3"})
+	})
+}
+
 // TestARM64SetccZeroFold covers setccFolds: a SETcc into a register that was
 // zeroed and not touched since writes the whole register with CSET.
 func TestARM64SetccZeroFold(t *testing.T) {

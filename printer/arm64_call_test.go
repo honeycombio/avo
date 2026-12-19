@@ -406,7 +406,7 @@ func TestARM64InternalResult(t *testing.T) {
 			ctx.ADDQ(reg.RBX, slot)
 			ctx.MOVQ(slot, reg.RAX)
 			ctx.MOVQ(reg.RAX, reg.RDX)
-			ctx.INCQ(reg.RDX) // not ADDQ: that would fold the copy, which stops RAX being coalesced
+			ctx.ADDQ(reg.RBX, reg.RDX)
 			ctx.RET()
 			out, err := printCompiledARM64(t, ctx, cfg)
 			if err != nil {
