@@ -932,9 +932,10 @@ func analyzeFunction(nodes []ir.Node) functionAnalysis {
 	for _, f := range bt {
 		fusedBranch[f.branch] = true
 	}
-	shifts, dropped := shiftFolds(nodes)
+	madd := maddFolds(nodes, setflags)
+	shifts, dropped := shiftFolds(nodes, madd)
 	return functionAnalysis{
-		madd:        maddFolds(nodes, setflags),
+		madd:        madd,
 		setflags:    setflags,
 		subwordSafe: subwordSafeEqNe(nodes),
 		bt:          bt,
@@ -2506,7 +2507,7 @@ func (p *arm64) lowerArith(op, sop string, src, dst operand.Op, flags bool) {
 	} else {
 		s = p.valReg(src) // loads memory source into scratch if needed
 	}
-	p.emitf("%s %s, %s, %s", mnem, s, d, d)
+	p.emitf("%s %s, %s, %s", mnem, s, p.foldedSrc(d), d)
 	if synth != "" {
 		p.emitf("TST %s, %s", d, d)
 	}
@@ -2546,7 +2547,7 @@ func (p *arm64) lowerArithW(op, sop string, src, dst operand.Op, flags bool) {
 	} else {
 		s = p.operandReg(src)
 	}
-	p.emitf("%s %s, %s, %s", mnem, s, d, d)
+	p.emitf("%s %s, %s, %s", mnem, s, p.foldedSrc(d), d)
 	if synth != "" {
 		p.emitf("TSTW %s, %s", d, d)
 	}
@@ -2592,6 +2593,15 @@ func checkNotDoubleShift(i *ir.Instruction) {
 		panic(fmt.Sprintf("arm64: %s with %d operands is a double-precision shift (x86 %sD), which this lowering does not implement",
 			i.Opcode, len(i.Operands), strings.TrimSuffix(i.Opcode, i.Opcode[len(i.Opcode)-1:])))
 	}
+}
+
+// foldedSrc returns the register an instruction reads in place of its
+// destination d: the source of the copy shiftFolds absorbed, or d itself.
+func (p *arm64) foldedSrc(d string) string {
+	if p.shift.src != "" {
+		return p.shift.src
+	}
+	return d
 }
 
 // lowerShift lowers "SHIFT count, dst" (count imm or register).
@@ -4034,6 +4044,28 @@ func isTwoOperandShift(ins *ir.Instruction) bool {
 	return false
 }
 
+// isTwoOperandArith reports whether ins is one of the arithmetic and logic
+// operations that lowerArith/lowerArithW handle with a register destination:
+// "OP src, dst" computes dst = dst OP src, which arm64's three-operand form
+// can compute from a different register than the one it writes.
+func isTwoOperandArith(ins *ir.Instruction) bool {
+	switch ins.Opcode {
+	case "ADDQ", "SUBQ", "ANDQ", "ORQ", "XORQ",
+		"ADDL", "SUBL", "ANDL", "ORL", "XORL":
+		return len(ins.Operands) == 2 && regFamily(ins.Operands[1]) >= 0
+	}
+	return false
+}
+
+// operandUsesFamily reports whether op is a register of the given family or a
+// memory operand whose base or index is.
+func operandUsesFamily(op operand.Op, family int) bool {
+	if m, ok := op.(operand.Mem); ok {
+		return regFamily(m.Base) == family || regFamily(m.Index) == family
+	}
+	return regFamily(op) == family
+}
+
 // rcx is the family index of RCX, whose low byte CL is the only register an
 // x86 shift can take its variable count from.
 const rcx = 1
@@ -4053,17 +4085,27 @@ const rcx = 1
 // on this path. A shift whose destination is RCX itself also reads the copied
 // value as data, and is refused rather than paired with the source fold.
 //
-// Source fold: "MOVQ Ra, Rb" followed, in the same run, by a shift with
-// destination Rb, where Rb is not referenced and Ra is not written in between.
-// The shift then reads Ra as its source and writes Rb, and the copy is
-// dropped: the shift was the only reader of the copy, and it overwrites Rb
-// with the same value x86 computes. When the shift's count is CL and Rb is
+// Source fold: "MOVQ Ra, Rb" followed, in the same run, by a shift, or an
+// ADD, SUB, AND, OR or XOR, with destination Rb, where Rb is not referenced and
+// Ra is not written in between. The instruction then reads Ra as its source and
+// writes Rb, and the copy is dropped: it was the only reader of the copy, and
+// it overwrites Rb with the same value x86 computes. This is how x86's
+// two-address "MOVQ a, d; SUBQ b, d" becomes arm64's "SUB b, a, d". An
+// arithmetic instruction whose own source mentions Rb (including as the base or
+// index of a memory operand) reads the copy, so it is refused, as is an ADDQ
+// that maddFolds has fused into a MADD.
+//
+// Like the other folds, this leaves the nodes it rewrites out of stack-slot
+// coalescing (see foldGroups), since the instruction now reads Ra later than
+// the copy did. A copy of a register loaded from a promoted slot therefore
+// keeps the move out of the slot's register that coalescing would have
+// removed. When the shift's count is CL and Rb is
 // RCX the count would alias the dropped copy, so that shape is refused.
 //
 // Both folds only ever remove a MOVQ and change which register a shift reads;
 // nothing is reordered, so the flag analyses, which key on node index, are
 // unaffected, and a MOVQ never produces flags.
-func shiftFolds(nodes []ir.Node) (map[int]shiftFold, map[int]bool) {
+func shiftFolds(nodes []ir.Node, madd map[int]bool) (map[int]shiftFold, map[int]bool) {
 	folds := make(map[int]shiftFold)
 	dropped := make(map[int]bool)
 	// next returns the index of the next instruction after k in the same
@@ -4102,7 +4144,7 @@ func shiftFolds(nodes []ir.Node) (map[int]shiftFold, map[int]bool) {
 			// Not a count copy; it may still be the source of a shift with
 			// an immediate count, which the source fold handles.
 		}
-		if k, s := sourceFold(nodes, next, j, src, dst); k >= 0 {
+		if k, s := sourceFold(nodes, next, madd, j, src, dst); k >= 0 {
 			f := folds[k]
 			f.src = s
 			folds[k] = f
@@ -4164,7 +4206,7 @@ func countFold(nodes []ir.Node, next func(int) int, j, src int) (int, string) {
 // sourceFold checks the source-fold conditions from the "MOVQ Ra, Rb" at node
 // j (see shiftFolds) and returns the shift's node index and the arm64 name of
 // Ra, or -1.
-func sourceFold(nodes []ir.Node, next func(int) int, j, src, dst int) (int, string) {
+func sourceFold(nodes []ir.Node, next func(int) int, madd map[int]bool, j, src, dst int) (int, string) {
 	for k := next(j); k >= 0; k = next(k) {
 		ins, ok := nodes[k].(*ir.Instruction)
 		if !ok {
@@ -4177,6 +4219,10 @@ func sourceFold(nodes []ir.Node, next func(int) int, j, src, dst int) (int, stri
 			if regFamily(ins.Operands[0]) == dst {
 				return -1, "" // count in CL, destination RCX: the count aliases the copy
 			}
+			return k, rename(nodes[j].(*ir.Instruction).Operands[0].(reg.Register))
+		}
+		if isTwoOperandArith(ins) && regFamily(ins.Operands[1]) == dst &&
+			!operandUsesFamily(ins.Operands[0], dst) && !madd[k-1] {
 			return k, rename(nodes[j].(*ir.Instruction).Operands[0].(reg.Register))
 		}
 		if readsFamily(ins, dst) || writesFamily(ins, dst) || writesFamily(ins, src) {

@@ -256,6 +256,100 @@ func TestARM64ShiftSourceFold(t *testing.T) {
 	})
 }
 
+// TestARM64ArithSourceFold covers the source fold for arithmetic (see
+// shiftFolds): "MOVQ a, d; SUBQ b, d" is a single three-operand SUB, but only
+// when nothing could observe the copy.
+func TestARM64ArithSourceFold(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		body func(ctx *build.Context)
+		want []string
+	}{
+		{"SUBQ", func(ctx *build.Context) { ctx.MOVQ(reg.R9, reg.RBX); ctx.SUBQ(reg.RDX, reg.RBX) }, []string{"SUB R2, R8, R3"}},
+		{"ADDQ", func(ctx *build.Context) { ctx.MOVQ(reg.R9, reg.RBX); ctx.ADDQ(reg.RDX, reg.RBX) }, []string{"ADD R2, R8, R3"}},
+		{"ANDQ", func(ctx *build.Context) { ctx.MOVQ(reg.R9, reg.RBX); ctx.ANDQ(reg.RDX, reg.RBX) }, []string{"AND R2, R8, R3"}},
+		{"ORQ", func(ctx *build.Context) { ctx.MOVQ(reg.R9, reg.RBX); ctx.ORQ(reg.RDX, reg.RBX) }, []string{"ORR R2, R8, R3"}},
+		{"XORQ", func(ctx *build.Context) { ctx.MOVQ(reg.R9, reg.RBX); ctx.XORQ(reg.RDX, reg.RBX) }, []string{"EOR R2, R8, R3"}},
+		{"SUBL", func(ctx *build.Context) { ctx.MOVQ(reg.R9, reg.RBX); ctx.SUBL(reg.EDX, reg.EBX) }, []string{"SUBW R2, R8, R3"}},
+		{"ORL", func(ctx *build.Context) { ctx.MOVQ(reg.R9, reg.RBX); ctx.ORL(reg.EDX, reg.EBX) }, []string{"ORRW R2, R8, R3"}},
+		{"Immediate", func(ctx *build.Context) { ctx.MOVQ(reg.R9, reg.RBX); ctx.SUBQ(operand.U32(5), reg.RBX) }, []string{"SUB $0x00000005, R8, R3"}},
+		{"SourceIsCopiedRegister", func(ctx *build.Context) { ctx.MOVQ(reg.R9, reg.RBX); ctx.SUBQ(reg.R9, reg.RBX) }, []string{"SUB R8, R8, R3"}},
+		{"FlagsSet", func(ctx *build.Context) {
+			ctx.MOVQ(reg.R9, reg.RBX)
+			ctx.SUBQ(reg.RDX, reg.RBX)
+			ctx.JZ(operand.LabelRef("out"))
+			ctx.Label("out")
+		}, []string{"SUBS R2, R8, R3"}},
+		{"AcrossNeutralInstruction", func(ctx *build.Context) {
+			ctx.MOVQ(reg.R9, reg.RBX)
+			ctx.ADDQ(operand.U32(1), reg.RSI)
+			ctx.SUBQ(reg.RDX, reg.RBX)
+		}, []string{"SUB R2, R8, R3"}},
+	} {
+		t.Run("Folded"+c.name, func(t *testing.T) {
+			out := Print(t, foldContext(c.body), printer.NewARM64Asm)
+			expectLines(t, out, c.want, []string{"MOVD R8, R3"})
+		})
+	}
+	for _, c := range []struct {
+		name string
+		body func(ctx *build.Context)
+		want []string
+	}{
+		{"DestinationReadBetween", func(ctx *build.Context) {
+			ctx.MOVQ(reg.R9, reg.RBX)
+			ctx.ADDQ(reg.RBX, reg.RSI)
+			ctx.SUBQ(reg.RDX, reg.RBX)
+		}, []string{"MOVD R8, R3", "SUB R2, R3, R3"}},
+		{"SourceWrittenBetween", func(ctx *build.Context) {
+			ctx.MOVQ(reg.R9, reg.RBX)
+			ctx.ADDQ(operand.U32(1), reg.R9)
+			ctx.SUBQ(reg.RDX, reg.RBX)
+		}, []string{"MOVD R8, R3", "SUB R2, R3, R3"}},
+		{"SourceIsDestination", func(ctx *build.Context) {
+			ctx.MOVQ(reg.R9, reg.RBX)
+			ctx.SUBQ(reg.RBX, reg.RBX)
+		}, []string{"MOVD R8, R3"}},
+		{"MemoryBasedOnDestination", func(ctx *build.Context) {
+			ctx.MOVQ(reg.R9, reg.RBX)
+			ctx.ADDQ(operand.Mem{Base: reg.RBX, Disp: 8}, reg.RBX)
+		}, []string{"MOVD R8, R3"}},
+		{"MemoryIndexedByDestination", func(ctx *build.Context) {
+			ctx.MOVQ(reg.R9, reg.RBX)
+			ctx.ADDQ(operand.Mem{Base: reg.RSI, Index: reg.RBX, Scale: 8}, reg.RBX)
+		}, []string{"MOVD R8, R3"}},
+		{"LabelBetween", func(ctx *build.Context) {
+			ctx.MOVQ(reg.R9, reg.RBX)
+			ctx.Label("join")
+			ctx.SUBQ(reg.RDX, reg.RBX)
+		}, []string{"MOVD R8, R3", "SUB R2, R3, R3"}},
+		{"BranchBetween", func(ctx *build.Context) {
+			ctx.MOVQ(reg.R9, reg.RBX)
+			ctx.JMP(operand.LabelRef("out"))
+			ctx.Label("out")
+			ctx.SUBQ(reg.RDX, reg.RBX)
+		}, []string{"MOVD R8, R3"}},
+		{"MemoryDestination", func(ctx *build.Context) {
+			ctx.MOVQ(reg.R9, reg.RBX)
+			ctx.SUBQ(reg.RDX, operand.Mem{Base: reg.RSI})
+		}, []string{"MOVD R8, R3"}},
+	} {
+		t.Run("Refused"+c.name, func(t *testing.T) {
+			out := Print(t, foldContext(c.body), printer.NewARM64Asm)
+			expectLines(t, out, c.want, nil)
+		})
+	}
+	// A pair maddFolds fuses owns its ADDQ: "MOVQ a, y" must stay a copy.
+	t.Run("RefusedMADDAdd", func(t *testing.T) {
+		out := Print(t, foldContext(func(ctx *build.Context) {
+			ctx.MOVQ(reg.R9, reg.RBX)
+			ctx.IMULQ(reg.RDX, reg.RSI)
+			ctx.ADDQ(reg.RSI, reg.RBX)
+		}), printer.NewARM64Asm)
+		expectLines(t, out, []string{"MOVD R8, R3", "MADD"}, nil)
+	})
+}
+
 // TestARM64SetccZeroFold covers setccFolds: a SETcc into a register that was
 // zeroed and not touched since writes the whole register with CSET.
 func TestARM64SetccZeroFold(t *testing.T) {
