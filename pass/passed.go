@@ -51,9 +51,9 @@ func passRegisters(fn *ir.Function) {
 //
 // It requires liveness.
 func PreserveForCallers(f *ir.File) error {
-	functions := map[string]*ir.Function{}
+	functions := map[functionName]*ir.Function{}
 	for _, fn := range f.Functions() {
-		functions[symbolName(fn.Name)] = fn
+		functions[nameOf(fn)] = fn
 	}
 	needed := map[*ir.Function]reg.MaskSet{}
 	for changes := true; changes; {
@@ -70,14 +70,14 @@ func PreserveForCallers(f *ir.File) error {
 // keptFor returns, for each function of the file that fn calls or jumps to, the
 // physical registers that it must leave as they are: those that fn needs after a
 // CALL to it, and those that the callers of fn need, which it jumps to with.
-func keptFor(fn *ir.Function, functions map[string]*ir.Function, needed reg.MaskSet) map[*ir.Function]reg.MaskSet {
+func keptFor(fn *ir.Function, functions map[functionName]*ir.Function, needed reg.MaskSet) map[*ir.Function]reg.MaskSet {
 	after := passedAfter(fn)
 	kept := map[*ir.Function]reg.MaskSet{}
 	for _, i := range fn.Instructions() {
-		if !callsOrJumps(i) {
+		if !call.CallsOrJumps(i) {
 			continue
 		}
-		g := functions[callee(i)]
+		g := callee(functions, i)
 		if g == nil {
 			continue
 		}
@@ -85,7 +85,7 @@ func keptFor(fn *ir.Function, functions map[string]*ir.Function, needed reg.Mask
 			kept[g] = reg.NewEmptyMaskSet()
 		}
 		if isCall(i) {
-			kept[g].Update(physical(i.LiveOut))
+			kept[g].Update(call.Physical(i.LiveOut))
 			kept[g].Update(after[i])
 		} else if needed != nil {
 			kept[g].Update(needed)

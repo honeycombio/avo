@@ -361,6 +361,35 @@ func TestPreservedForCallers(t *testing.T) {
 	}
 }
 
+// TestPreservedForCallersABI0 checks the same for a package function that the
+// caller refers to with the ABI0 selector, which names the function that the
+// assembler defines without one.
+func TestPreservedForCallersABI0(t *testing.T) {
+	for _, target := range []string{"·g<ABI0>(SB)", "·g(SB)", "·g<ABI0>+0(SB)"} {
+		t.Run(target, func(t *testing.T) {
+			ctx := build.NewContext()
+			ctx.Function("f")
+			ctx.NoLocalPointers()
+			ctx.AllocLocal(8)
+			ctx.MOVQ(operand.NewParamAddr("p", 0), reg.RDI)
+			ctx.CALL(operand.LabelRef(target))
+			ctx.MOVQ(operand.Mem{Base: reg.RDI}, reg.RCX)
+			ctx.RET()
+			ctx.Function("g")
+			var vs []reg.GPVirtual
+			for range 13 {
+				vs = append(vs, ctx.GP64())
+				ctx.MOVQ(operand.U32(1), vs[len(vs)-1])
+			}
+			for _, v := range vs {
+				ctx.ADDQ(v, reg.RAX)
+			}
+			ctx.RET()
+			expectLeftAlone(t, ctx, "g", reg.RDI)
+		})
+	}
+}
+
 // expectLeftAlone compiles a program and checks that the function named does not
 // use r.
 func expectLeftAlone(t *testing.T, ctx *build.Context, name string, r reg.Physical) {
