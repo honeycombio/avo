@@ -868,9 +868,9 @@ func (p *arm64) function(f *ir.Function, twins map[string]twinPair) {
 	}
 	p.slotReg = p.stackSlotPromotions(f)
 	p.calls = callsFor(nodes, p.slotReg)
-	p.coalesce = coalesceSlots(nodes, p.slotReg, p.calls, a.foldGroups(nodes))
+	groups := a.foldGroups(nodes)
+	p.coalesce = coalesceSlots(nodes, p.slotReg, p.calls, groups)
 	a.acceptArith(p.coalesce)
-	groups := a.foldGroups(nodes) // now with the arithmetic folds, which have no entries
 	if err := validateCoalesce(nodes, p.slotReg, p.calls, p.coalesce, groups); err != nil {
 		panic(fmt.Sprintf("arm64: %s: stack-slot promotion failed validation: %v", f.Name, err))
 	}
@@ -955,17 +955,21 @@ func analyzeFunction(nodes []ir.Node) functionAnalysis {
 }
 
 // acceptArith applies the arithmetic source folds that the coalescing plan
-// leaves alone, and drops the rest, which then lower as they did without the
-// fold: the copy stays and the plan applies to it as planned. A fold reads the
-// copy's source at the operation, so it needs the names of the copy and of
-// the operation to be the ones analysis chose, which a plan entry at either
-// would change. The plan was made without the fold, so a fold that is accepted
-// changes nothing it relied on: promoted slots' registers are never ones that
-// x86 registers map to, so no renamed web can hold the copy's source or
-// destination.
+// allows, and drops the rest, which then lower as they did without the fold:
+// the copy stays and the plan applies to it as planned.
+//
+// A fold reads the copy's source Ra at the operation, later than the copy did,
+// under the name analysis chose, so Ra's web must not be renamed. The plan was
+// made without the fold, and promoted slots' registers are never ones that x86
+// registers map to, so then no renamed web can hold Ra's register in between.
+// The destination Rb and the operation's source may be renamed. The fold writes
+// Rb at the operation, where the plan has its first use, and the operation
+// names the others as it did. Rb's register keeps its old value from the copy
+// to the operation, which the plan does not read: nothing references Rb in
+// between, and the web joined its class because the slot is not live there.
 func (a functionAnalysis) acceptArith(plan coalescePlan) {
 	for k, f := range a.arith {
-		if len(plan[f.copy]) != 0 || len(plan[k]) != 0 {
+		if _, renamed := plan[f.copy][f.family]; renamed {
 			continue
 		}
 		a.dropped[f.copy] = true
@@ -3971,8 +3975,9 @@ func (p *arm64) emitVecPairFold(first, second *ir.Instruction) {
 // arithFold is an arithmetic source fold that coalescing may still refuse (see
 // acceptArith): the copy's node and the arm64 name of the copy's source.
 type arithFold struct {
-	copy int
-	src  string
+	copy   int
+	src    string
+	family int // of the copy's source
 }
 
 // shiftFold is the operand rewrite shiftFolds decided for one shift: the arm64
@@ -4130,8 +4135,8 @@ const rcx = 1
 //
 // Unlike the shift folds, the arithmetic one yields to stack-slot coalescing:
 // shiftFolds only finds the candidates, and acceptArith applies those that the
-// plan, made without them, leaves alone. A pair that the plan renames lowers
-// as it did before the fold existed, so the fold never costs a move.
+// plan, made without them, allows. A pair whose copy source the plan renames
+// lowers as it did before the fold existed, so the fold never costs a move.
 //
 // Both folds only ever remove a MOVQ and change which register an instruction
 // reads; nothing is reordered, so the flag analyses, which key on node index,
@@ -4178,7 +4183,7 @@ func shiftFolds(nodes []ir.Node, madd map[int]bool) (map[int]shiftFold, map[int]
 		}
 		if k, s, isArith := sourceFold(nodes, next, madd, j, src, dst); k >= 0 {
 			if isArith {
-				arith[k] = arithFold{copy: j, src: s}
+				arith[k] = arithFold{copy: j, src: s, family: src}
 				continue
 			}
 			f := folds[k]

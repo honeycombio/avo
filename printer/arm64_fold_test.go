@@ -377,6 +377,24 @@ func TestARM64ArithSourceFoldCoalescing(t *testing.T) {
 		}
 		expectLines(t, out, []string{"ADD R3, R19, R19"}, []string{"MOVD R19, R0", "MOVD R2, R19"})
 	})
+	t.Run("FoldedWhereOnlyTheDestinationIsCoalesced", func(t *testing.T) {
+		// The destination is stored to a slot, and coalescing gives it the slot's
+		// register. The fold writes it there, without the copy.
+		ctx := build.NewContext()
+		ctx.Function("f")
+		s := ctx.AllocLocal(8)
+		ctx.MOVQ(reg.R9, reg.RBX)
+		ctx.SUBQ(reg.RDX, reg.RBX)
+		ctx.MOVQ(reg.RBX, s)
+		ctx.MOVQ(s, reg.RSI)
+		ctx.ADDQ(reg.RSI, reg.RDX)
+		ctx.RET()
+		out, err := printCompiledARM64(t, ctx, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectLines(t, out, []string{"SUB R2, R8, R19"}, []string{"MOVD R8, R19"})
+	})
 	t.Run("FoldedWhereNothingIsRenamed", func(t *testing.T) {
 		// A promoted slot is in use elsewhere, but the copy is of plain registers.
 		ctx := build.NewContext()
