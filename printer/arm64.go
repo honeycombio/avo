@@ -967,6 +967,10 @@ func analyzeFunction(nodes []ir.Node) functionAnalysis {
 // names the others as it did. Rb's register keeps its old value from the copy
 // to the operation, which the plan does not read: nothing references Rb in
 // between, and the web joined its class because the slot is not live there.
+// That rests on the planner's interference rules (webSlotInterfere and
+// webWebInterfere), not on validateCoalesce, which models the copy as writing
+// Rb's register. A change that lets a web join a class while another member is
+// live, because the values are equal, needs this rule to change with it.
 func (a functionAnalysis) acceptArith(plan coalescePlan) {
 	for k, f := range a.arith {
 		if _, renamed := plan[f.copy][f.family]; renamed {
