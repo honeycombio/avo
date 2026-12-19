@@ -38,6 +38,83 @@ func passRegisters(fn *ir.Function) {
 	}
 }
 
+// PreserveForCallers adds to the returns and tail calls of each function of f the
+// physical registers that a function of f which calls it may still need afterwards:
+// those that are live after the CALL, or passed to another function later. The
+// author may know that the callee does not write to them, but not that avo leaves
+// them alone when it allocates the callee's virtual registers. So, unless the callee
+// writes to one itself, it is passed back to the caller unchanged.
+//
+// A function that the callee jumps to returns to the same caller, so it must keep
+// them too. This runs until nothing changes, as what a caller needs after a call can
+// depend on what its own callers need.
+//
+// It requires liveness.
+func PreserveForCallers(f *ir.File) error {
+	functions := map[string]*ir.Function{}
+	for _, fn := range f.Functions() {
+		functions[symbolName(fn.Name)] = fn
+	}
+	needed := map[*ir.Function]reg.MaskSet{}
+	for changes := true; changes; {
+		changes = false
+		for _, fn := range f.Functions() {
+			for g, s := range keptFor(fn, functions, needed[fn]) {
+				changes = preserve(g, s, needed) || changes
+			}
+		}
+	}
+	return nil
+}
+
+// keptFor returns, for each function of the file that fn calls or jumps to, the
+// physical registers that it must leave as they are: those that fn needs after a
+// CALL to it, and those that the callers of fn need, which it jumps to with.
+func keptFor(fn *ir.Function, functions map[string]*ir.Function, needed reg.MaskSet) map[*ir.Function]reg.MaskSet {
+	after := passedAfter(fn)
+	kept := map[*ir.Function]reg.MaskSet{}
+	for _, i := range fn.Instructions() {
+		if !callsOrJumps(i) {
+			continue
+		}
+		g := functions[callee(i)]
+		if g == nil {
+			continue
+		}
+		if kept[g] == nil {
+			kept[g] = reg.NewEmptyMaskSet()
+		}
+		if isCall(i) {
+			kept[g].Update(physical(i.LiveOut))
+			kept[g].Update(after[i])
+		} else if needed != nil {
+			kept[g].Update(needed)
+		}
+	}
+	return kept
+}
+
+// preserve adds s to the registers that g must leave as they are, and to those its
+// returns and tail calls pass. It reports whether there are more of them.
+func preserve(g *ir.Function, s reg.MaskSet, needed map[*ir.Function]reg.MaskSet) bool {
+	if needed[g] == nil {
+		needed[g] = reg.NewEmptyMaskSet()
+	}
+	if !needed[g].Update(s) {
+		return false
+	}
+	for _, i := range g.Instructions() {
+		if !i.IsTerminal {
+			continue
+		}
+		if i.Passed == nil {
+			i.Passed = reg.NewEmptyMaskSet()
+		}
+		i.Passed.Update(needed[g])
+	}
+	return true
+}
+
 // VerifyNoRegisterArguments rejects functions that declare that those they call take
 // no arguments in registers, if one in the same file does.
 //
