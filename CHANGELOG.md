@@ -2,15 +2,25 @@
 
 Releases up to v0.6.0 are those of [`mmcloughlin/avo`](https://github.com/mmcloughlin/avo/releases).
 
-## Unreleased
+## v0.7.2 (2026-12-19)
+
+Requires Go 1.26 or later, and rejects `ARM64` text that reads flags it did not set. Other generated code does not change.
 
 ### Upgrading
 
-* Go 1.26 or later is required, up from 1.25, as the current `golang.org/x` modules need it.
+* Go 1.26 or later is required, up from 1.25, as the current `golang.org/x` modules need it. (#41)
+* `ARM64` text that reads condition flags which it did not set is now an error, so a build that used to pass may fail. Set the flags in the same text. (#37)
 
 ### Fixed
 
-* `ARM64` text that reads condition flags which it did not set is now an error. The documentation already ruled this out, but it was accepted, and the result could be silently wrong: an amd64 instruction in between, such as `BSRQ`, may become arm64 ones that change the flags. Set the flags in the same text.
+* An amd64 instruction between the setting and the reading of flags in `ARM64` text, such as `BSRQ`, may become arm64 ones that change the flags, and the result could be silently wrong. The documentation already ruled this out, but it was accepted. (#37)
+
+### Testing
+
+* The weekly stress workflow runs the random-program tests with new seeds each time, and CI runs on `main`. (#38)
+* The third-party tests include generators that use `CALL`: the AES and P-256 generators of Go, `pierrec/lz4` and `minio/minlz`. (#36)
+* The `packages` workflow shows how a pull request changes the assembly and stubs that avo generates for the third-party projects, compared with the latest release on `main`. (#40)
+* Before this release, 100,000 random programs for AVX-512 masks, 142,000 for `CALL` on arm64, and 7,000 for arm64 instructions run on `main` without a difference.
 
 ## v0.7.1 (2026-12-13)
 
