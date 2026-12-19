@@ -1210,7 +1210,7 @@
                 "stars": 978
             },
             "default_branch": "v4",
-            "version": "141af19f8ff369ff50de6cd8596dd25687967190",
+            "version": "cfe76d53e0b97945ca29f44db14a7bf72d2238fc",
             "packages": [
                 {
                     "pkg": "internal/lz4block",
