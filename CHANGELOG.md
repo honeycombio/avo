@@ -10,6 +10,10 @@ Releases up to v0.6.0 are those of [`mmcloughlin/avo`](https://github.com/mmclou
 * On arm64, when the printer replaces a function by its generic or BMI2 twin, it now checks calls to it against the twin: a register argument that the twin reads is an error with `NoRegisterArguments`, and for a caller with locals, the twin must be a `NOSPLIT` leaf, or the caller must use `NoLocalPointers`. Until now only the function that was named was checked. A generator that printed arm64 text before may now fail with an error. (#46)
 * A register argument is now kept live on entry when pruning a self-move such as `MOVQ AX, v` removes the first instruction. (#46)
 
+### Changed
+
+* `ARM64` output is smaller where amd64 code copies a register and then applies `ADDQ`, `SUBQ`, `ANDQ`, `ORQ` or `XORQ` (or the 32-bit forms) to the copy: the pair becomes one three-operand instruction, as shifts already did. Output is otherwise the same, and there is no new API. (#48)
+
 ## v0.7.2 (2026-12-19)
 
 Requires Go 1.26 or later, and rejects `ARM64` text that reads flags it did not set. Other generated code does not change.

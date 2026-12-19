@@ -582,7 +582,7 @@ func (p *program) idiom() {
 		}
 	}
 	binary := []string{"ADDQ", "SUBQ", "ANDQ", "ORQ", "XORQ"}
-	switch p.rand.Intn(9) {
+	switch p.rand.Intn(10) {
 	case 0: // multiply and add
 		p.IMULQ(a, t)
 		if p.oneIn(2) {
@@ -649,6 +649,8 @@ func (p *program) idiom() {
 		}
 		maybe()
 		p.MOVL(t.As32(), t.As32())
+	case 9:
+		p.arithOnCopy(a, b, t, maybe)
 	case 7: // adjacent vector moves
 		m := operand.Mem{Base: gp[p.base], Disp: 16 * (p.rand.Intn(10) - 5)}
 		if p.oneIn(2) {
@@ -658,6 +660,75 @@ func (p *program) idiom() {
 			p.MOVOU(p.vec(), m)
 			p.MOVUPS(p.vec(), m.Offset(16))
 		}
+	}
+}
+
+// arithOnCopy adds arithmetic on a copy of a register, which a three-operand
+// form computes without the copy. Between them may be instructions that
+// maybe adds, and a flag reader follows.
+func (p *program) arithOnCopy(a, b, t reg.GPPhysical, maybe func()) {
+	binary := []string{"ADDQ", "SUBQ", "ANDQ", "ORQ", "XORQ"}
+	if p.oneIn(4) {
+		a = gp[p.base] // so that memory at the copy is valid
+	}
+	p.MOVQ(a, t)
+	// A memory operand at the copy needs it to stay a valid address.
+	useMem := a == gp[p.base] && p.oneIn(2)
+	for range p.rand.Intn(3) {
+		k := p.rand.Intn(4)
+		if useMem {
+			k = 2
+		}
+		switch k {
+		case 0: // a multiply-add of others
+			u := p.gp()
+			p.IMULQ(b, u)
+			p.ADDQ(u, pick(p.rand, []reg.GPPhysical{b, t}))
+		case 1: // a write to the source, unless it is the base
+			if a != gp[p.base] {
+				p.ADDQ(p.imm(32), a)
+			}
+		case 2: // a read of the copy
+			if b != t {
+				p.ADDQ(t, b)
+			}
+		default:
+			maybe()
+		}
+	}
+	var src operand.Op
+	switch k := p.rand.Intn(8); {
+	case k == 0:
+		src = t
+	case k == 1:
+		src = a
+	case k == 2:
+		src = p.imm(32)
+	case k == 3:
+		src = p.anySlot()
+	case k == 4 && useMem:
+		src = operand.Mem{Base: t, Disp: p.rand.Intn(32) &^ 7}
+	case k == 5:
+		src = operand.Mem{Base: gp[p.base], Disp: p.rand.Intn(32) &^ 7} // a source the fold may take
+	default:
+		src = b
+	}
+	if p.oneIn(3) {
+		ops32 := []string{"ADDL", "SUBL", "ANDL", "ORL", "XORL"}
+		switch r := src.(type) {
+		case reg.GPPhysical:
+			src = r.As32()
+		case operand.Mem:
+		default:
+			src = p.imm(32)
+		}
+		emit(p.Context, pick(p.rand, ops32), src, t.As32())
+	} else {
+		emit(p.Context, pick(p.rand, binary), src, t)
+	}
+	maybe()
+	if p.oneIn(2) {
+		p.flags("")
 	}
 }
 
