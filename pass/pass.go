@@ -24,6 +24,7 @@ var Compile = Concat(
 	InstructionPass(WidenInputs),
 	FunctionPass(Liveness),
 	Func(VerifyNoRegisterArguments),
+	Func(PreserveForCallers),
 	FunctionPass(VerifyCalls),
 	Func(VerifyBasePointer),
 	FunctionPass(AllocateRegisters),

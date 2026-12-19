@@ -38,6 +38,64 @@ func passRegisters(fn *ir.Function) {
 	}
 }
 
+// PreserveForCallers adds to the returns and tail calls of each function of f the
+// physical registers that a function of f which calls it may still need afterwards:
+// those that are live after the CALL, or passed to another function later. The
+// author may know that the callee does not write to them, but not that avo leaves
+// them alone when it allocates the callee's virtual registers. So, unless the callee
+// writes to one itself, it is passed back to the caller unchanged.
+//
+// A function that the callee jumps to returns to the same caller, so it must keep
+// them too. This runs until nothing changes, as what a caller needs after a call can
+// depend on what its own callers need.
+//
+// It requires liveness.
+func PreserveForCallers(f *ir.File) error {
+	functions := map[string]*ir.Function{}
+	for _, fn := range f.Functions() {
+		functions[symbolName(fn.Name)] = fn
+	}
+	needed := map[*ir.Function]reg.MaskSet{}
+	for changes := true; changes; {
+		changes = false
+		for _, fn := range f.Functions() {
+			after := passedAfter(fn)
+			for _, i := range fn.Instructions() {
+				if !callsOrJumps(i) {
+					continue
+				}
+				g := functions[callee(i)]
+				if g == nil {
+					continue
+				}
+				var s reg.MaskSet
+				if isCall(i) {
+					s = physical(i.LiveOut)
+					s.Update(after[i])
+				} else if s = needed[fn]; s == nil {
+					continue
+				}
+				if needed[g] == nil {
+					needed[g] = reg.NewEmptyMaskSet()
+				}
+				if needed[g].Update(s) {
+					changes = true
+					for _, t := range g.Instructions() {
+						if !t.IsTerminal {
+							continue
+						}
+						if t.Passed == nil {
+							t.Passed = reg.NewEmptyMaskSet()
+						}
+						t.Passed.Update(needed[g])
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // VerifyNoRegisterArguments rejects functions that declare that those they call take
 // no arguments in registers, if one in the same file does.
 //

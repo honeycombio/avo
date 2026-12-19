@@ -249,3 +249,84 @@ func expectCompileError(t *testing.T, ctx *build.Context, want string) {
 		t.Errorf("got error %q\nexpect %q", got, want)
 	}
 }
+
+// TestPreservedForCallers checks that a virtual register in a function does not use
+// a physical register that a caller in the same file holds a value in across the
+// call, when the function itself does not write to it.
+func TestPreservedForCallers(t *testing.T) {
+	// busy uses all general-purpose registers but two, AX and one more, so that
+	// the allocator would take DI if nothing protected it.
+	busy := func(ctx *build.Context) {
+		var vs []reg.GPVirtual
+		for range 13 {
+			vs = append(vs, ctx.GP64())
+			ctx.MOVQ(operand.U32(1), vs[len(vs)-1])
+		}
+		for _, v := range vs {
+			ctx.ADDQ(v, reg.RAX)
+		}
+	}
+	readDI := func(ctx *build.Context) { ctx.MOVQ(operand.Mem{Base: reg.RDI}, reg.RCX) }
+	cases := []struct {
+		Name    string
+		Caller  func(ctx *build.Context)
+		G, H    func(ctx *build.Context) // bodies, before their RET or JMP
+		GJumpsH bool
+		Busy    string // the function that must leave DI alone
+	}{
+		{"LiveAfterCall", func(ctx *build.Context) {
+			ctx.CALL(operand.LabelRef("g<>(SB)"))
+			readDI(ctx)
+			ctx.RET()
+		}, busy, readDI, false, "g"},
+		{"PassedAfterCall", func(ctx *build.Context) {
+			ctx.CALL(operand.LabelRef("g<>(SB)"))
+			ctx.JMP(operand.LabelRef("h<>(SB)"))
+		}, busy, readDI, false, "g"},
+		{"TailCallReturnsToCaller", func(ctx *build.Context) {
+			ctx.CALL(operand.LabelRef("g<>(SB)"))
+			readDI(ctx)
+			ctx.RET()
+		}, func(*build.Context) {}, busy, true, "h"},
+	}
+	for _, c := range cases {
+		t.Run(c.Name, func(t *testing.T) {
+			ctx := build.NewContext()
+			ctx.Function("f")
+			ctx.NoLocalPointers()
+			ctx.AllocLocal(8)
+			ctx.MOVQ(operand.NewParamAddr("p", 0), reg.RDI)
+			c.Caller(ctx)
+			ctx.InternalFunction("g")
+			c.G(ctx)
+			if c.GJumpsH {
+				ctx.JMP(operand.LabelRef("h<>(SB)"))
+			} else {
+				ctx.RET()
+			}
+			ctx.InternalFunction("h")
+			c.H(ctx)
+			ctx.RET()
+
+			f, err := ctx.Result()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := pass.Compile.Execute(f); err != nil {
+				t.Fatal(err)
+			}
+			for _, fn := range f.Functions() {
+				if fn.Name != c.Busy {
+					continue
+				}
+				for _, i := range fn.Instructions() {
+					for _, r := range i.Registers() {
+						if r.ID() == reg.RDI.ID() {
+							t.Errorf("%s: %s uses DI, which the caller needs", fn.Name, i.Opcode)
+						}
+					}
+				}
+			}
+		})
+	}
+}
