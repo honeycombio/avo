@@ -222,7 +222,7 @@
                 "stars": 5753
             },
             "default_branch": "master",
-            "version": "b2f84ef9461aa8e944dfe8c6a9d6494a419de451",
+            "version": "fe19fefe751f32797ffc6cb29c730be3b1b06197",
             "packages": [
                 {
                     "pkg": "huff0",
@@ -1158,7 +1158,7 @@
                 "stars": 197
             },
             "default_branch": "main",
-            "version": "v1.3.3",
+            "version": "2aee4492d93593bd925189f3ae8946904daf3cbd",
             "packages": [
                 {
                     "module": "_generate/go.mod",
@@ -1210,7 +1210,7 @@
                 "stars": 978
             },
             "default_branch": "v4",
-            "version": "141af19f8ff369ff50de6cd8596dd25687967190",
+            "version": "cfe76d53e0b97945ca29f44db14a7bf72d2238fc",
             "packages": [
                 {
                     "pkg": "internal/lz4block",
