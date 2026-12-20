@@ -1158,7 +1158,7 @@
                 "stars": 197
             },
             "default_branch": "main",
-            "version": "v1.3.3",
+            "version": "2aee4492d93593bd925189f3ae8946904daf3cbd",
             "packages": [
                 {
                     "module": "_generate/go.mod",
