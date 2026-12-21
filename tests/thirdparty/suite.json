@@ -925,7 +925,7 @@
                 "stars": 139469
             },
             "default_branch": "master",
-            "version": "go1.27.5",
+            "version": "go1.28rc1",
             "packages": [
                 {
                     "pkg": "src/crypto/internal/fips140/bigmod",
@@ -996,14 +996,6 @@
                             "dir": "src",
                             "commands": [
                                 "./make.bash"
-                            ]
-                        },
-                        {
-                            "name": "Fix Outdated Names in Generator (until go.dev/cl/872605)",
-                            "dir": "src/crypto/internal/fips140/aes/_asm/standard",
-                            "commands": [
-                                "sed -i 's#Package(\"crypto/aes\")#Package(\"crypto/internal/fips140/aes\")#' aes_amd64.go",
-                                "sed -i 's#\"../../asm_amd64.s\"#\"../../aes_amd64.s\"#' aes_amd64.go"
                             ]
                         }
                     ],
